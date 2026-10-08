@@ -72,6 +72,7 @@ export const createHttpApi = (apiBaseUrl: string): DashboardApi => {
     setTicketAgent: (repository, issueNumber, choice) => sendJson('PUT', `${repositoryPath(repository)}/issues/${issueNumber}/agent`, choice),
     readSessionStart: (startId) => requestJson(`/api/session-starts/${encodeURIComponent(startId)}`),
     retrySessionStart: (startId) => sendJson('POST', `/api/session-starts/${encodeURIComponent(startId)}/retry`),
+    discardSessionStart: (startId) => sendJson('DELETE', `/api/session-starts/${encodeURIComponent(startId)}`),
     testRoutine: (repository) => sendJson('POST', `${repositoryPath(repository)}/routine/test`),
     readRunnerScriptInfo: () => requestJson('/api/runner/script-info'),
     readCliScriptInfo: () => requestJson('/api/cli/script-info'),

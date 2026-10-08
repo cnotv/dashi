@@ -179,6 +179,18 @@ export const sampleBoardColumns: BoardColumn[] = [
           { issue: rampPresetsTicket, pullRequest: rampPresetsPullRequest },
         ],
       },
+      {
+        issues: [issueOf(14, 'Play a sound when marbles collide', [])],
+        pullRequest: null,
+        status: 'no-pull-request',
+        tickets: [],
+      },
+      {
+        issues: [issueOf(15, 'Pause the run when the tab is hidden', [])],
+        pullRequest: null,
+        status: 'no-pull-request',
+        tickets: [],
+      },
     ],
   },
   {

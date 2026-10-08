@@ -127,6 +127,10 @@ export interface LogoParticle {
   concentration: number
 }
 
+// The board's own column for issues Dashi started a session on that has no pull request yet;
+// GitHub knows nothing of it, so it is the web's alone.
+export type BoardColumnStatus = IssueStatus | 'started-from-dashi'
+
 export interface RepositoryWorkflowSkills {
   repository: RepositoryReference
   status: WorkflowSkillsStatus
@@ -135,6 +139,8 @@ export interface RepositoryWorkflowSkills {
 export interface RepositoryBoardCard {
   card: BoardCard
   repository: RepositoryReference
+  // The newest start Dashi has for the card's issue, kept only in the Started from Dashi column.
+  sessionStart: SessionStart | null
 }
 
 export type EpicTicketState = 'blocked' | 'ready' | 'in-progress' | 'closed'
@@ -160,7 +166,7 @@ export interface EpicViewRow {
 }
 
 export interface RepositoryBoardColumn {
-  status: IssueStatus
+  status: BoardColumnStatus
   cards: RepositoryBoardCard[]
 }
 
@@ -217,6 +223,7 @@ export interface DashboardApi {
   setTicketAgent: (repository: RepositoryReference, issueNumber: number, choice: TicketAgent) => Promise<void>
   readSessionStart: (startId: string) => Promise<SessionStartDetails>
   retrySessionStart: (startId: string) => Promise<SessionStart>
+  discardSessionStart: (startId: string) => Promise<void>
   testRoutine: (repository: RepositoryReference) => Promise<RoutineTestResult>
   readRunnerScriptInfo: () => Promise<ServedScriptInfo>
   readCliScriptInfo: () => Promise<ServedScriptInfo>
