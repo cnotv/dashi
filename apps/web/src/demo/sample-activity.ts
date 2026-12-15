@@ -324,6 +324,26 @@ const minutesBefore = (now: number, minutes: number): string => new Date(now - m
  */
 export const sampleSessionStarts = (now: number): SessionStart[] => [
   {
+    startId: 'demo-start-queued',
+    repository: { owner: 'cnotv', name: 'example' },
+    issueNumber: 14,
+    pullRequestNumber: null,
+    workflow: null,
+    target: 'laptop-headless',
+    agent: 'claude',
+    permissionMode: 'auto',
+    openRouterModel: null,
+    opencodeModel: null,
+    claudeModel: null,
+    note: '',
+    state: 'queued',
+    runnerLabel: null,
+    sessionUrl: null,
+    message: null,
+    createdAt: minutesBefore(now, 5),
+    updatedAt: minutesBefore(now, 5),
+  },
+  {
     startId: 'demo-start-failed',
     repository: { owner: 'cnotv', name: 'example' },
     issueNumber: 5,
