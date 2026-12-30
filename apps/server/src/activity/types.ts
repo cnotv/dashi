@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type {
+  AgentError,
   AgentProvider,
   AgentSessionState,
   RepositoryReference,
@@ -7,10 +8,11 @@ import type {
 } from '@dashi/contracts'
 import type { MachineTokenStore } from '../machine-tokens/types.ts'
 import type { CloudHookMessage } from '../session-chat/types.ts'
-import type { hookPayloadSchema, keyValueSchema, modelPriceTableSchema, otlpMetricsSchema } from './schema.ts'
+import type { hookPayloadSchema, keyValueSchema, modelPriceTableSchema, otlpLogsSchema, otlpMetricsSchema } from './schema.ts'
 
 export type HookPayload = z.infer<typeof hookPayloadSchema>
 export type OtlpMetricsRequest = z.infer<typeof otlpMetricsSchema>
+export type OtlpLogsRequest = z.infer<typeof otlpLogsSchema>
 export type OtlpKeyValue = z.infer<typeof keyValueSchema>
 export type ModelPriceTable = z.infer<typeof modelPriceTableSchema>
 
@@ -58,7 +60,38 @@ export interface AgentEvent {
   occurredAt: string
 }
 
-export interface TokenUsagePoint {
+// One data point of a counter, before it is known what it counts.
+export interface CounterPoint {
+  attributes: OtlpKeyValue[]
+  value: number
+  isCumulative: boolean
+  seriesStart: string
+  observedAt: string
+}
+
+// What inside a session spent the tokens; each is null when the agent did not say.
+export interface TokenSpender {
+  skill: string | null
+  subagent: string | null
+  // Claude Code's query_source, such as main, subagent or auxiliary.
+  querySource: string | null
+}
+
+export type CodeLineKind = 'added' | 'removed'
+
+export interface CodeLinesPoint extends Omit<CounterPoint, 'attributes'> {
+  sessionId: string
+  model: string
+  kind: CodeLineKind
+}
+
+export interface StoredCodeLines {
+  sessionId: string
+  kind: CodeLineKind
+  lines: number
+}
+
+export interface TokenUsagePoint extends TokenSpender {
   sessionId: string
   model: string
   tokenType: TokenType
@@ -91,7 +124,7 @@ export interface StoredEvent {
   occurredAt: string
 }
 
-export interface StoredTokenSample {
+export interface StoredTokenSample extends TokenSpender {
   sessionId: string
   model: string
   tokenType: TokenType
@@ -105,9 +138,13 @@ export interface StoredTokenSample {
 export interface ActivityStore {
   recordEvent: (event: AgentEvent) => void
   recordTokenUsage: (points: TokenUsagePoint[], machineTokenId: string | null) => void
+  recordCodeLines: (points: CodeLinesPoint[]) => void
+  recordErrors: (errors: AgentError[]) => void
   readSessions: () => StoredSession[]
   readEventsSince: (since: string) => StoredEvent[]
   readTokenSamplesSince: (since: string) => StoredTokenSample[]
+  readCodeLinesSince: (since: string) => StoredCodeLines[]
+  readErrorsSince: (since: string) => AgentError[]
 }
 
 export interface ActivityDependencies {
@@ -130,3 +167,11 @@ export interface UsageSourceLookups {
   machineLabelOf: (tokenId: string) => string | null
   starts: UsageStart[]
 }
+
+export interface SessionLookups extends Pick<UsageSourceLookups, 'starts' | 'modelPrices'> {
+  codeLines: StoredCodeLines[]
+  errors: AgentError[]
+}
+
+// Scrubs stored credentials out of text before it is kept.
+export type TextRedactor = (text: string) => string

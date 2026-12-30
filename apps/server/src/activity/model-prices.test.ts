@@ -16,6 +16,9 @@ const sample = (overrides: Partial<StoredTokenSample>): StoredTokenSample => ({
   machineTokenId: null,
   account: null,
   launchHint: null,
+  skill: null,
+  subagent: null,
+  querySource: null,
   ...overrides,
 })
 

@@ -95,7 +95,7 @@ describe('fetchRepositoryBoard', () => {
       errors: [{ type: 'NOT_FOUND', message: "Could not resolve to a Repository with the name 'cnotv/generative-art'." }],
     }
     await expect(fetchRepositoryBoard(async () => notFoundResponse, repository, routing)).rejects.toThrow(
-      "Could not resolve to a Repository with the name 'cnotv/generative-art'. Check that cnotv/generative-art in config/repos.json",
+      "Could not resolve to a Repository with the name 'cnotv/generative-art'. Check that cnotv/generative-art is the repository's current name",
     )
   })
 

@@ -11,6 +11,8 @@ import { EpicView } from '@/views/EpicView'
 import { CredentialsView } from '@/views/CredentialsView'
 import { IssuesBoardView } from '@/views/IssuesBoardView'
 import { PairView } from '@/views/PairView'
+import { ProcessesView } from '@/views/ProcessesView'
+import { RepositoriesView } from '@/views/RepositoriesView'
 import { SessionsView } from '@/views/SessionsView'
 import { UsageView } from '@/views/UsageView'
 
@@ -20,9 +22,11 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/sessions" replace /> },
       { path: 'sessions', element: <SessionsView />, handle: { title: 'Sessions' } },
+      { path: 'processes', element: <ProcessesView />, handle: { title: 'Processes' } },
       { path: 'issues', element: <IssuesBoardView />, handle: { title: 'Issues' } },
       { path: 'epics/:owner/:name/:number', element: <EpicView />, handle: { title: 'Epic' } },
       { path: 'usage', element: <UsageView />, handle: { title: 'Usage' } },
+      { path: 'repositories', element: <RepositoriesView />, handle: { title: 'Repositories' } },
       { path: 'credentials', element: <CredentialsView />, handle: { title: 'Credentials' } },
       { path: 'pair', element: <PairView />, handle: { title: 'Connect a machine' } },
     ],

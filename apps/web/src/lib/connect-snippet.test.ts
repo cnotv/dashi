@@ -12,6 +12,7 @@ describe('connectSnippet', () => {
         DASHI_TOKEN: 'adt_example',
         CLAUDE_CODE_ENABLE_TELEMETRY: '1',
         OTEL_METRICS_EXPORTER: 'otlp',
+        OTEL_LOGS_EXPORTER: 'otlp',
         OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
         OTEL_EXPORTER_OTLP_ENDPOINT: 'https://agents.example.com/api/telemetry',
         OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer adt_example',

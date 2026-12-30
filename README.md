@@ -21,7 +21,8 @@ Or with Docker, published on 127.0.0.1 only:
 docker compose up --build
 ```
 
-Repositories shown on the board come from `config/repos.json`.
+Choose the repositories to monitor on the **Repositories** page. `config/repos.json` only fills the
+list the first time Dashi starts with an empty database; see [Repositories](#repositories).
 
 ### Static UI only (Netlify)
 
@@ -55,7 +56,7 @@ Create the App once at <https://github.com/settings/apps/new>:
    refusal.
 5. **Only on this account**, then create it. Copy the **Client ID** and generate a **client
    secret**.
-6. **Install App** on your account, for the repositories in `config/repos.json`. The board can
+6. **Install App** on your account, for the repositories you want to monitor. The board can
    only read repositories the App is installed on.
 
 Then set `DASHI_GITHUB_APP_CLIENT_ID`, `DASHI_GITHUB_APP_CLIENT_SECRET`
@@ -127,7 +128,7 @@ features that use a stored API key, since GitHub access comes from the sign-in.
 ## Credentials
 
 Signed in with GitHub, the board reads GitHub as you. Without sign-in, open **Credentials**
-and add a GitHub token: fine-grained, on the repositories in `config/repos.json`. It needs:
+and add a GitHub token: fine-grained, on the repositories you want to monitor. It needs:
 - read and write access to issues, for New issue
 - read and write access to pull requests, for Merge, Close and back to draft
 - write access to contents, for Merge
@@ -186,7 +187,9 @@ sends.
 | [Claude Code hooks](https://code.claude.com/docs/en/hooks) | `SessionStart`, `UserPromptSubmit`, `Notification`, `Stop` and `SessionEnd`, with the session id, git remote, branch, folder and first prompt; from a cloud session, every prompt and final reply | `POST /api/events` | Session rows, states, timeline; the branch that Usage groups by; a cloud session's chat |
 | [Codex `notify`](https://developers.openai.com/codex/config-advanced) | `agent-turn-complete`, with the thread id and first input message | `POST /api/events` | Codex session rows and states |
 | [OpenCode plugin events](https://opencode.ai/docs/plugins/), through Dashi's reporter | Session created, busy, idle, asking a permission and deleted, the first prompt's first line, and each finished answer's tokens by model | `POST /api/events`, `POST /api/telemetry/v1/metrics` | OpenCode session rows, states and tokens |
-| [Claude Code OpenTelemetry](https://code.claude.com/docs/en/monitoring-usage) | The `claude_code.token.usage` counter, per session, model and token type, over OTLP/HTTP JSON | `POST /api/telemetry/v1/metrics` | Every token count, on Sessions and Usage |
+| [Claude Code OpenTelemetry](https://code.claude.com/docs/en/monitoring-usage) | The `claude_code.token.usage` counter, per session, model, token type, skill and subagent, and `claude_code.lines_of_code.count`, over OTLP/HTTP JSON | `POST /api/telemetry/v1/metrics` | Every token count, on Sessions and Usage; lines on Processes |
+| Claude Code OpenTelemetry events | Failed API requests (`api_error`) and failed tool calls (`tool_result`); every other event, prompts included, is dropped on arrival | `POST /api/telemetry/v1/logs` | Errors on Processes |
+| [GitHub Actions API](https://docs.github.com/en/rest/actions/workflow-runs) | The newest 100 workflow runs in the window, per monitored repository | Fetched by the server | CI runs on Processes |
 | [GitHub GraphQL API](https://docs.github.com/en/graphql) | Issues and pull requests, for the board | Fetched by the server | The pull request of a branch on Usage, read from boards already fetched |
 | [Claude Code routines](https://code.claude.com/docs/en/routines) | A session started on claude.ai | Called by the server | Cloud starts in Started from the board |
 | [Laptop runner](#the-laptop-runner) | Starts run on your machine, an open chat's transcript from `~/.claude/projects`, and chat messages sent on to cloud sessions | Polls `/api/runner/*` | Laptop starts, the session chat, and `DASHI_START_ID` on the sessions it starts |
@@ -342,6 +345,31 @@ no API to read one, and claude.ai refuses to be shown in a frame:
   [`claude -p --cloud <session>`](https://code.claude.com/docs/en/claude-code-on-the-web#send-follow-ups-from-the-cli)
   and the message on standard input, so the runner's `claude` must be logged in to the same
   claude.ai account. The session takes it as its next message, as if typed in the Claude app.
+
+## Processes
+
+**Processes** lists agent sessions and the monitored repositories' CI runs in one table, with who ran
+each, its skills and subagents, pull request, duration, lines, errors and cost. Filters for the
+window, the kind, the repository and failures are kept in the address.
+
+- **Lines** are what Claude Code's edits added and removed, so a line rewritten twice counts twice.
+  The gray figure under them is what the pull request changes against its base, whoever wrote it.
+- **Errors** need the `OTEL_LOGS_EXPORTER` variable. A machine connected before Dashi collected them
+  has to run `dashi connect` again.
+- **CI runs** are read from GitHub when the page is open, at most once a minute, and never stored.
+- Codex reports no tokens, lines or errors, and OpenCode reports tokens only.
+
+A skill that shows as `third-party`, or a subagent as `custom`, is Claude Code hiding a name.
+`OTEL_LOG_TOOL_DETAILS=1` shows it, but also sends commands, file paths and full error messages.
+
+## Repositories
+
+**Repositories** lists every repository your GitHub sign-in or stored token can see. The switch
+decides whether Dashi monitors it: whether it is on Issues, its CI runs are on Processes, and Dashi may
+start sessions, merge and close there. It takes effect at once and is kept in the database. Agent
+sessions are recorded from any repository, monitored or not.
+
+A repository GitHub does not list can be added as `owner/name`; Dashi checks it can read it first.
 
 ## Board cards
 
@@ -691,7 +719,7 @@ without all three configured.
 | `DASHI_GITHUB_APP_CLIENT_SECRET` / `_FILE` | unset                                                     |
 | `DASHI_ALLOWED_USERS`                      | unset; required with sign-in                              |
 | `DASHI_DATA_DIR`                           | `data`                                                    |
-| `DASHI_REPOS_FILE`                         | `config/repos.json`                                       |
+| `DASHI_REPOS_FILE`                         | `config/repos.json`, read once to fill an empty database  |
 | `DASHI_MASTER_KEY` / `_FILE`               | unset (passphrase mode)                                   |
 | `VITE_DEMO_MODE` (UI build)                | unset                                                     |
 | `VITE_API_BASE_URL` (UI build)             | unset (same origin)                                       |

@@ -21,13 +21,18 @@ export const dataSources: Record<DataSourceId, DataSource> = {
   'claude-code-otel': {
     label: 'Claude Code OpenTelemetry',
     description:
-      'Claude Code exports the claude_code.token.usage metric over OTLP to /api/telemetry/v1/metrics, per session, model and token type. Codex sends no token metrics.',
+      'Claude Code exports its token and line counts over OTLP to /api/telemetry/v1/metrics, per session, skill and subagent, and its events to /api/telemetry/v1/logs, of which only failed API requests and failed tool calls are kept. Codex sends no token metrics.',
     docsUrl: 'https://code.claude.com/docs/en/monitoring-usage',
   },
   'github-graphql': {
     label: 'GitHub GraphQL API',
     description: "The board's query lists each repository's issues and pull requests; a branch's pull request is found there, without a request of its own.",
     docsUrl: 'https://docs.github.com/en/graphql',
+  },
+  'github-actions': {
+    label: 'GitHub Actions API',
+    description: "The newest 100 workflow runs in the window of each monitored repository, read with your GitHub sign-in or the stored token.",
+    docsUrl: 'https://docs.github.com/en/rest/actions/workflow-runs',
   },
   'claude-code-routines': {
     label: 'Claude Code routines',

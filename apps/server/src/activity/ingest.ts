@@ -1,11 +1,15 @@
-import type { AgentProvider, AgentSessionState, RepositoryReference } from '@dashi/contracts'
+import type { AgentError, AgentProvider, AgentSessionState, RepositoryReference } from '@dashi/contracts'
 import type {
   AgentEvent,
+  CodeLinesPoint,
+  CounterPoint,
   HookHeaders,
   HookPayload,
   OtlpKeyValue,
+  OtlpLogsRequest,
   OtlpMetricsRequest,
   SessionOrigin,
+  TextRedactor,
   TokenType,
   TokenUsagePoint,
 } from './types.ts'
@@ -159,6 +163,7 @@ const attributeValue = (attributes: OtlpKeyValue[], key: string): string | null 
   if (found === undefined) return null
   if (found.stringValue !== undefined) return found.stringValue
   if (found.intValue !== undefined) return String(found.intValue)
+  if (found.boolValue !== undefined) return String(found.boolValue)
   return null
 }
 
@@ -180,39 +185,96 @@ const nanosecondsToIso = (value: string | number | undefined, fallback: string):
   return Number.isFinite(milliseconds) && milliseconds > 0 ? new Date(milliseconds).toISOString() : fallback
 }
 
+const counterPointsFrom = (request: OtlpMetricsRequest, metricNames: string[], receivedAt: string): CounterPoint[] =>
+  request.resourceMetrics.flatMap((resourceMetric) =>
+    resourceMetric.scopeMetrics.flatMap((scopeMetric) =>
+      scopeMetric.metrics
+        .filter((metric) => metricNames.includes(metric.name) && metric.sum !== undefined)
+        .flatMap((metric) =>
+          (metric.sum?.dataPoints ?? []).map(
+            (dataPoint): CounterPoint => ({
+              attributes: [...(resourceMetric.resource?.attributes ?? []), ...dataPoint.attributes],
+              value: Math.round(Number(dataPoint.asInt ?? dataPoint.asDouble ?? 0)),
+              isCumulative: cumulativeTemporalities.includes(metric.sum?.aggregationTemporality ?? 0),
+              seriesStart: nanosecondsToIso(dataPoint.startTimeUnixNano, receivedAt),
+              observedAt: nanosecondsToIso(dataPoint.timeUnixNano, receivedAt),
+            }),
+          ),
+        )
+        .filter((point) => Number.isFinite(point.value) && point.value >= 0),
+    ),
+  )
+
 /**
  * Picks Claude Code's token counts out of an OTLP metrics export.
  * @param request The parsed OTLP request.
  * @param receivedAt When it arrived, used when a data point carries no time.
- * @returns One point per session, model and token type.
+ * @returns One point per session, model, token type and spender.
  */
 export const tokenUsagePointsFrom = (request: OtlpMetricsRequest, receivedAt: string): TokenUsagePoint[] =>
-  request.resourceMetrics.flatMap((resourceMetric) =>
-    resourceMetric.scopeMetrics.flatMap((scopeMetric) =>
-      scopeMetric.metrics
-        .filter((metric) => tokenUsageMetricNames.includes(metric.name) && metric.sum !== undefined)
-        .flatMap((metric) => {
-          const isCumulative = cumulativeTemporalities.includes(metric.sum?.aggregationTemporality ?? 0)
-          return (metric.sum?.dataPoints ?? []).flatMap((dataPoint): TokenUsagePoint[] => {
-            const attributes = [...(resourceMetric.resource?.attributes ?? []), ...dataPoint.attributes]
-            const sessionId = attributeValue(attributes, 'session.id')
-            const tokenType = attributeValue(attributes, 'type')
-            const value = Number(dataPoint.asInt ?? dataPoint.asDouble ?? 0)
-            if (sessionId === null || !isTokenType(tokenType) || !Number.isFinite(value) || value < 0) return []
-            return [
-              {
-                sessionId,
-                model: attributeValue(attributes, 'model') ?? 'unknown',
-                tokenType,
-                value: Math.round(value),
-                isCumulative,
-                seriesStart: nanosecondsToIso(dataPoint.startTimeUnixNano, receivedAt),
-                observedAt: nanosecondsToIso(dataPoint.timeUnixNano, receivedAt),
-                account: accountFrom(attributes),
-                launchHint: launchHintFrom(attributes),
-              },
-            ]
-          })
-        }),
-    ),
-  )
+  counterPointsFrom(request, tokenUsageMetricNames, receivedAt).flatMap(({ attributes, ...counter }): TokenUsagePoint[] => {
+    const sessionId = attributeValue(attributes, 'session.id')
+    const tokenType = attributeValue(attributes, 'type')
+    if (sessionId === null || !isTokenType(tokenType)) return []
+    return [
+      {
+        ...counter,
+        sessionId,
+        tokenType,
+        model: attributeValue(attributes, 'model') ?? 'unknown',
+        account: accountFrom(attributes),
+        launchHint: launchHintFrom(attributes),
+        skill: attributeValue(attributes, 'skill.name'),
+        subagent: attributeValue(attributes, 'agent.name'),
+        querySource: attributeValue(attributes, 'query_source'),
+      },
+    ]
+  })
+
+/**
+ * Picks the lines Claude Code's edits added and removed out of an OTLP metrics export.
+ * @param request The parsed OTLP request.
+ * @param receivedAt When it arrived, used when a data point carries no time.
+ * @returns One point per session, model and kind of change.
+ */
+export const codeLinesPointsFrom = (request: OtlpMetricsRequest, receivedAt: string): CodeLinesPoint[] =>
+  counterPointsFrom(request, ['claude_code.lines_of_code.count'], receivedAt).flatMap(({ attributes, ...counter }): CodeLinesPoint[] => {
+    const sessionId = attributeValue(attributes, 'session.id')
+    const kind = attributeValue(attributes, 'type')
+    if (sessionId === null || (kind !== 'added' && kind !== 'removed')) return []
+    return [{ ...counter, sessionId, kind, model: attributeValue(attributes, 'model') ?? 'unknown' }]
+  })
+
+const errorDetailCharacters = 300
+
+const errorDetailFrom = (parts: (string | null)[], redact: TextRedactor): string | null => {
+  const detail = redact(parts.filter((part) => part !== null).join(' ')).replace(/\s+/g, ' ').trim()
+  return detail === '' ? null : detail.slice(0, errorDetailCharacters)
+}
+
+/**
+ * Picks failed API requests and failed tool calls out of an OTLP logs export. Every other event,
+ * prompts included, is dropped here and never stored.
+ * @param request The parsed OTLP request.
+ * @param receivedAt When it arrived, used when an event carries no time.
+ * @param redact Scrubs stored credentials out of the error text.
+ * @returns One error per failure.
+ */
+export const agentErrorsFrom = (request: OtlpLogsRequest, receivedAt: string, redact: TextRedactor): AgentError[] =>
+  request.resourceLogs
+    .flatMap((resourceLog) => resourceLog.scopeLogs.flatMap((scopeLog) => scopeLog.logRecords))
+    .flatMap(({ attributes, body, timeUnixNano }): AgentError[] => {
+      const sessionId = attributeValue(attributes, 'session.id')
+      const eventName = (attributeValue(attributes, 'event.name') ?? body?.stringValue ?? '').replace(/^claude_code\./, '')
+      const occurredAt = nanosecondsToIso(timeUnixNano, receivedAt)
+      if (sessionId === null) return []
+      if (eventName === 'api_error') {
+        const detail = errorDetailFrom([attributeValue(attributes, 'status_code'), attributeValue(attributes, 'error')], redact)
+        return [{ sessionId, kind: 'api', source: attributeValue(attributes, 'model') ?? 'unknown', detail, occurredAt }]
+      }
+      if (eventName === 'tool_result' && attributeValue(attributes, 'success') === 'false') {
+        const detail = errorDetailFrom([attributeValue(attributes, 'error') ?? attributeValue(attributes, 'error_type')], redact)
+        return [{ sessionId, kind: 'tool', source: attributeValue(attributes, 'tool_name') ?? 'unknown', detail, occurredAt }]
+      }
+      return []
+    })

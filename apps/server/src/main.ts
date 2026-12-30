@@ -15,6 +15,7 @@ import { createGithubGraphqlFetcher } from './github/board.ts'
 import { createGithubRestFetcher } from './github/rest.ts'
 import { createNetlifyFetcher } from './netlify/rest.ts'
 import { loadRepositories } from './repos/load-repositories.ts'
+import { createRepositoryStore } from './repos/repository-store.ts'
 import { fetchOpenRouterModels } from './session-starts/open-router-models.ts'
 import { fireRoutine } from './session-starts/routine.ts'
 import { createRoutineStore, createSessionStartStore } from './session-starts/start-store.ts'
@@ -73,7 +74,7 @@ const app = createApp({
     now: Date.now,
     modelPrices: loadModelPrices(join(workspaceRoot, 'config/model-prices.json')),
   },
-  repositories: loadRepositories(settings.repositoriesFile),
+  repositories: createRepositoryStore(database, loadRepositories(settings.repositoriesFile)),
   agentRouting: loadAgentRouting(join(workspaceRoot, 'config/agent-routing.json')),
   secretDefinitions,
   testSecret: testSecretAgainstProvider,

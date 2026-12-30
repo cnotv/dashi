@@ -1,6 +1,9 @@
 import type {
+  AgentError,
   AgentProvider,
   ChatMessage,
+  CiRun,
+  ProcessesReport,
   SessionStart,
   AgentSessionState,
   AgentSessionSummary,
@@ -184,6 +187,12 @@ const segmentsOf = (sample: SampleSession, now: number): SessionTimelineSegment[
     ]
   })
 
+const sampleErrors = (now: number): AgentError[] => [
+  { sessionId: 'c1a7e3d2-demo-working', kind: 'tool', source: 'Bash', detail: 'ShellError', occurredAt: isoMinutesAgo(now, 34) },
+  { sessionId: 'b9f04c11-demo-waiting', kind: 'api', source: 'claude-opus-demo', detail: '529 Overloaded', occurredAt: isoMinutesAgo(now, 58) },
+  { sessionId: 'c1a7e3d2-demo-working', kind: 'tool', source: 'Edit', detail: null, occurredAt: isoMinutesAgo(now, 171) },
+]
+
 const summaryOf = (sample: SampleSession, now: number): AgentSessionSummary => {
   const firstChange = sample.changes[0]
   const lastChange = sample.changes.at(-1)
@@ -200,6 +209,10 @@ const summaryOf = (sample: SampleSession, now: number): AgentSessionSummary => {
     lastEventAt: isoMinutesAgo(now, lastChange?.[0] ?? 0),
     tokens: sample.tokens,
     cost: demoCostOf(sample.tokens),
+    lines: providerOfSample(sample) === 'claude' ? { added: Math.round(sample.tokens.output / 160), removed: Math.round(sample.tokens.output / 540) } : null,
+    errorCount: sampleErrors(now).filter((error) => error.sessionId === sample.sessionId).length,
+    skills: sample.branch !== null && providerOfSample(sample) === 'claude' ? ['workflow:start', 'workflow:open-pr'] : [],
+    subagents: sample.sessionId.includes('working') ? ['Explore'] : [],
     triggeredBy: sample.triggeredBy,
     billedThrough: sample.billedThrough,
   }
@@ -224,6 +237,44 @@ export const sampleSessionsOverview = (hours: number, now: number): SessionsOver
       .filter((segment) => segment.endedAt > segment.startedAt),
     windowStartedAt,
     generatedAt: new Date(now).toISOString(),
+  }
+}
+
+const sampleCiRun = (now: number, run: Pick<CiRun, 'runId' | 'workflow' | 'title' | 'branch' | 'pullRequestNumber' | 'state'>, minutesAgo: number, minutes: number): CiRun => ({
+  ...run,
+  repository: { owner: 'cnotv', name: 'example' },
+  url: `https://github.com/cnotv/example/actions/runs/${run.runId}`,
+  event: run.pullRequestNumber === null ? 'push' : 'pull_request',
+  startedAt: isoMinutesAgo(now, minutesAgo),
+  endedAt: run.state === 'running' ? null : isoMinutesAgo(now, minutesAgo - minutes),
+})
+
+/**
+ * Builds the demo Processes page from the demo sessions, with a few CI runs beside them.
+ * @param hours The window asked for.
+ * @param now The current time in milliseconds.
+ * @returns The demo processes.
+ */
+export const sampleProcessesReport = (hours: number, now: number): ProcessesReport => {
+  const { sessions, windowStartedAt, generatedAt } = sampleSessionsOverview(hours, now)
+  const branch = 'feat/12-sessions-and-usage'
+  const title = 'feat: sessions and usage'
+  return {
+    sessions,
+    ciRuns: [
+      sampleCiRun(now, { runId: 105, workflow: 'CI', title, branch, pullRequestNumber: 14, state: 'running' }, 3, 0),
+      sampleCiRun(now, { runId: 104, workflow: 'CI', title, branch, pullRequestNumber: 14, state: 'failure' }, 92, 4),
+      sampleCiRun(now, { runId: 103, workflow: 'PR preview', title, branch, pullRequestNumber: 14, state: 'success' }, 92, 6),
+      sampleCiRun(now, { runId: 102, workflow: 'Deploy', title: 'chore: bump the dependencies', branch: 'main', pullRequestNumber: null, state: 'success' }, 990, 5),
+    ].filter((run) => run.startedAt >= windowStartedAt),
+    pullRequests: [
+      { repository: { owner: 'cnotv', name: 'example' }, number: 14, branch, lines: { added: 612, removed: 148 } },
+      { repository: { owner: 'cnotv', name: 'example-api' }, number: 33, branch: 'fix/31-retry-webhooks', lines: { added: 96, removed: 21 } },
+    ],
+    errors: sampleErrors(now).filter((error) => error.occurredAt >= windowStartedAt),
+    problems: [],
+    windowStartedAt,
+    generatedAt,
   }
 }
 
@@ -303,6 +354,17 @@ export const sampleUsageReport = (days: number, now: number): UsageReport => {
       { sourceKey: 'opencode', label: 'OpenCode', note: null, sessionCount: 1, tokens: scaled(0.04) },
       { sourceKey: 'codex', label: 'Codex', note: 'No token metrics', sessionCount: 2, tokens: tokensOf(0, 0, 0, 0) },
     ],
+    bySkill: [
+      { part: 'No skill', tokens: scaled(0.52), sessionCount: 23 },
+      { part: 'workflow:start', tokens: scaled(0.21), sessionCount: 17 },
+      { part: 'workflow:verify', tokens: scaled(0.16), sessionCount: 9 },
+      { part: 'workflow:open-pr', tokens: scaled(0.11), sessionCount: 12 },
+    ].map(withCost),
+    bySubagent: [
+      { part: 'Main session', tokens: scaled(0.78), sessionCount: 23 },
+      { part: 'Explore', tokens: scaled(0.15), sessionCount: 8 },
+      { part: 'general-purpose', tokens: scaled(0.07), sessionCount: 3 },
+    ].map(withCost),
   }
 }
 

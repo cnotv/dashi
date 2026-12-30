@@ -1,4 +1,5 @@
 import type {
+  CiRunState,
   CostTotals,
   AgentProvider,
   AgentSessionState,
@@ -6,6 +7,7 @@ import type {
   GateState,
   HeadlessPermissionMode,
   IssueStatus,
+  LineTotals,
   RepositoryReference,
   SessionStartState,
   StartAgent,
@@ -204,6 +206,22 @@ export const sessionStateColors: Record<AgentSessionState, RadixColor> = {
 
 export const providerLabels: Record<AgentProvider, string> = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode' }
 
+export const ciRunStateLabels: Record<CiRunState, string> = {
+  running: 'Running',
+  success: 'Passed',
+  failure: 'Failed',
+  cancelled: 'Cancelled',
+  other: 'Skipped',
+}
+
+export const ciRunStateColors: Record<CiRunState, RadixColor> = {
+  running: 'amber',
+  success: 'green',
+  failure: 'red',
+  cancelled: 'gray',
+  other: 'gray',
+}
+
 const compactNumberFormat = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 const fullNumberFormat = new Intl.NumberFormat('en')
 
@@ -228,6 +246,13 @@ export const formatFullCount = (value: number): string => fullNumberFormat.forma
  * @returns The percentage, such as 38%.
  */
 export const formatPercent = (share: number): string => `${Math.round(share * 100)}%`
+
+/**
+ * Writes added and removed lines the way a diff does.
+ * @param lines The line totals.
+ * @returns The text, such as +120 −30.
+ */
+export const formatLines = (lines: LineTotals): string => `+${formatCompactCount(lines.added)} \u2212${formatCompactCount(lines.removed)}`
 
 const minuteMilliseconds = 60_000
 

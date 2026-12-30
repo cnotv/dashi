@@ -20,6 +20,8 @@ import { downloadPreviewFiles, fetchPreviewArtifacts, withPreviewMedia } from '.
 import type { PreviewArtifactsBySha } from '../media/types.ts'
 import { activeStatusOf, enableNetlifyForRepository, fetchNetlifySites, findSiteForRepository } from '../netlify/sites.ts'
 import { findRepository } from '../repos/load-repositories.ts'
+import { createProcessesRoutes } from '../processes/processes-routes.ts'
+import { createRepositoryRoutes } from '../repos/repository-routes.ts'
 import { createChatRelay } from '../session-chat/chat-relay.ts'
 import { createCloudConversationStore } from '../session-chat/cloud-conversations.ts'
 import { createRunnerChatRoutes, createSessionChatRoutes } from '../session-chat/session-chat-routes.ts'
@@ -145,7 +147,7 @@ export const createApp = (dependencies: AppDependencies): Hono<AppEnvironment> =
       cloudSessionId,
       message === null ? null : { ...message, text: createRedactor(vault.readAllSecretValues())(message.text) },
     )
-  app.route('/api', createIngestRoutes(activity, recordCloudHook))
+  app.route('/api', createIngestRoutes(activity, recordCloudHook, (text) => createRedactor(vault.readAllSecretValues())(text)))
   app.route('/api', createActivityRoutes(activity, findPullRequest, dependencies.sessionStarts.startStore.listStartsSince))
   const markPullRequestDraft: PullRequestDraftMarker = async (session, repository, pullRequestNumber) => {
     const githubToken = session?.githubToken ?? vault.readSecretValue('github-token')
@@ -266,11 +268,26 @@ export const createApp = (dependencies: AppDependencies): Hono<AppEnvironment> =
     return context.json(await dependencies.testSecret(definition, secretValue))
   })
 
-  app.get('/api/repositories', (context) => context.json(repositories))
-
   // Each signed-in user reads GitHub through their own token, so caches are kept per reader.
   const readerKeyOf = (session: DashboardSession | null): string => session?.user.login ?? '(stored token)'
   const githubTokenOf = (session: DashboardSession | null): string | null => session?.githubToken ?? vault.readSecretValue('github-token')
+  app.route(
+    '/api',
+    createRepositoryRoutes({ repositories, githubTokenOf, createGithubRestFetcher: dependencies.createGithubRestFetcher }),
+  )
+  app.route(
+    '/api',
+    createProcessesRoutes({
+      activity,
+      repositories,
+      listStartsSince: dependencies.sessionStarts.startStore.listStartsSince,
+      githubTokenOf,
+      createGithubRestFetcher: dependencies.createGithubRestFetcher,
+      createGraphqlFetcher: dependencies.createGraphqlFetcher,
+      cacheMilliseconds: dependencies.boardCacheMilliseconds,
+      now: dependencies.now,
+    }),
+  )
   app.route(
     '/api',
     createWorkflowSkillsRoutes({

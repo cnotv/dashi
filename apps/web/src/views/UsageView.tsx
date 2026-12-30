@@ -1,6 +1,6 @@
 import { Callout, Flex, Grid, SegmentedControl } from '@radix-ui/themes'
 import { useSearchParams } from 'react-router'
-import type { UsageBySource, UsageReport } from '@dashi/contracts'
+import type { UsageByPart, UsageBySource, UsageReport } from '@dashi/contracts'
 import { SourceTags } from '@/components/charts/SourceTags'
 import { StatTile } from '@/components/charts/StatTile'
 import { UsageBarList, type UsageBarRow } from '@/components/usage/UsageBarList'
@@ -35,6 +35,14 @@ const modelRows = (report: UsageReport): UsageBarRow[] =>
     rowKey: usage.model,
     label: usage.model,
     detail: `${formatCompactCount(usage.tokens.output)} output · ${formatCost(usage.cost)}`,
+    total: usage.tokens.total,
+  }))
+
+const partRows = (rows: UsageByPart[]): UsageBarRow[] =>
+  rows.map((usage) => ({
+    rowKey: usage.part,
+    label: usage.part,
+    detail: `${sessionsLabel(usage.sessionCount)} · ${formatCost(usage.cost)}`,
     total: usage.tokens.total,
   }))
 
@@ -134,6 +142,22 @@ export const UsageView = () => {
             />
           </Grid>
           <Grid columns={{ initial: '1', md: '2' }} gap="4">
+            <UsageBarList
+              title="By skill"
+              description="The skill that was running when the tokens were spent, such as workflow:start."
+              sources={<SourceTags sourceIds={['claude-code-otel']} />}
+              rows={partRows(report.bySkill)}
+              grandTotal={report.totals.total}
+              isStale={isStale}
+            />
+            <UsageBarList
+              title="By subagent"
+              description="Claude Code names its own subagents; one you defined yourself may read as custom."
+              sources={<SourceTags sourceIds={['claude-code-otel']} />}
+              rows={partRows(report.bySubagent)}
+              grandTotal={report.totals.total}
+              isStale={isStale}
+            />
             <UsageBarList title="By repository" rows={repositoryRows(report)} grandTotal={report.totals.total} isStale={isStale} />
             <UsageBarList title="By model" rows={modelRows(report)} grandTotal={report.totals.total} isStale={isStale} />
           </Grid>

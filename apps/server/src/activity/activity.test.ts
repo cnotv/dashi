@@ -268,6 +268,9 @@ describe('activity store', () => {
     observedAt: at(1),
     account: null,
     launchHint: null,
+    skill: null,
+    subagent: null,
+    querySource: null,
   })
 
   it('adds delta reports and takes only the growth of cumulative ones', () => {
@@ -353,6 +356,9 @@ describe('usage by source', () => {
     machineTokenId: 'laptop-token',
     account: 'me@example.com',
     launchHint: null,
+    skill: null,
+    subagent: null,
+    querySource: null,
     ...overrides,
   })
   const laptopStartId = '0123abcd-0000-4000-8000-000000000000'
@@ -362,7 +368,7 @@ describe('usage by source', () => {
     { startId: cloudStartId, repository: { owner: 'cnotv', name: 'dashi' }, target: 'cloud-routine' as const, sessionUrl: 'https://claude.ai/code/session_01Routine' },
   ]
   const modelPrices = { models: { 'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheCreation: 5 } } }
-  const lookups = { machineLabelOf: (tokenId: string) => (tokenId === 'laptop-token' ? 'Laptop' : null), starts, modelPrices }
+  const lookups = { machineLabelOf: (tokenId: string) => (tokenId === 'laptop-token' ? 'Laptop' : null), starts, modelPrices, codeLines: [], errors: [] }
   const reportOf = (sessions: StoredSession[], samples: StoredTokenSample[]) =>
     buildUsageReport(sessions, samples, () => null, at(0), atMilliseconds(30), lookups)
   const rowsOf = (rows: Array<{ label: string; sessionCount: number; tokens: { total: number }; note: string | null }>) =>
