@@ -55,6 +55,31 @@ export const otlpMetricsSchema = z.object({
     .default([]),
 })
 
+// The OTLP/HTTP JSON encoding of an ExportLogsServiceRequest, reduced to each event's name and attributes.
+export const otlpLogsSchema = z.object({
+  resourceLogs: z
+    .array(
+      z.object({
+        scopeLogs: z
+          .array(
+            z.object({
+              logRecords: z
+                .array(
+                  z.object({
+                    timeUnixNano: z.union([z.string(), z.number()]).optional(),
+                    body: anyValueSchema.optional(),
+                    attributes: z.array(keyValueSchema).default([]),
+                  }),
+                )
+                .default([]),
+            }),
+          )
+          .default([]),
+      }),
+    )
+    .default([]),
+})
+
 const pricePerMillionTokens = z.number().nonnegative()
 
 // Dollars per million tokens, for each kind of token a session is billed for. `source`, `retrievedOn`

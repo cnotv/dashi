@@ -114,7 +114,7 @@ const boardErrorMessageOf = (rawResponse: unknown, repository: RepositoryReferen
   const parsedErrors = graphqlErrorsSchema.safeParse(rawResponse)
   if (!parsedErrors.success) return `Unexpected GitHub response for ${repositoryName}`
   const githubReasons = parsedErrors.data.errors.map((graphqlError) => graphqlError.message).join(' ')
-  return `${githubReasons} Check that ${repositoryName} in config/repos.json is the repository's current name and that the GitHub App is installed on it.`
+  return `${githubReasons} Check that ${repositoryName} is the repository's current name and that the GitHub App is installed on it.`
 }
 
 /**

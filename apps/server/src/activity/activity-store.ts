@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { AgentSessionState } from '@dashi/contracts'
+import type { AgentError, AgentSessionState } from '@dashi/contracts'
 import { agentProviderOf } from './ingest.ts'
 import { sessionBillingOf } from './origin.ts'
-import type { ActivityStore, AgentEvent, StoredEvent, StoredSession, StoredTokenSample, TokenType, TokenUsagePoint } from './types.ts'
+import type { ActivityStore, AgentEvent, CodeLinesPoint, StoredCodeLines, StoredEvent, StoredSession, StoredTokenSample, TokenType, TokenUsagePoint } from './types.ts'
 
 const createSchema = (database: DatabaseSync): void => {
   database.exec(`
@@ -34,6 +34,21 @@ const createSchema = (database: DatabaseSync): void => {
       recorded_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS token_usage_samples_by_time ON token_usage_samples (recorded_at);
+    CREATE TABLE IF NOT EXISTS code_line_samples (
+      session_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      lines INTEGER NOT NULL,
+      recorded_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS code_line_samples_by_time ON code_line_samples (recorded_at);
+    CREATE TABLE IF NOT EXISTS agent_errors (
+      session_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      source TEXT NOT NULL,
+      detail TEXT,
+      occurred_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS agent_errors_by_time ON agent_errors (occurred_at);
   `)
   // Added after the first release; a database from before gets the columns on start.
   const sessionColumns = database.prepare('PRAGMA table_info(agent_sessions)').all().map((column) => String(column.name))
@@ -42,7 +57,7 @@ const createSchema = (database: DatabaseSync): void => {
     .filter((column) => !sessionColumns.includes(column))
     .forEach((column) => database.exec(`ALTER TABLE agent_sessions ADD COLUMN ${column} TEXT`))
   const sampleColumns = database.prepare('PRAGMA table_info(token_usage_samples)').all().map((column) => String(column.name))
-  const addedSampleColumns = ['machine_token_id', 'account', 'launch_hint']
+  const addedSampleColumns = ['machine_token_id', 'account', 'launch_hint', 'skill', 'subagent', 'query_source']
   addedSampleColumns
     .filter((column) => !sampleColumns.includes(column))
     .forEach((column) => database.exec(`ALTER TABLE token_usage_samples ADD COLUMN ${column} TEXT`))
@@ -86,7 +101,16 @@ const toStoredSession = (row: Record<string, unknown>): StoredSession => {
 // report is new usage. A series restarted by the exporter comes with a new start time, so it
 // gets a new key and starts from zero.
 const seriesKeyOf = (point: TokenUsagePoint): string =>
-  [point.sessionId, point.model, point.tokenType, point.seriesStart].join('|')
+  [
+    [point.sessionId, point.model, point.tokenType, point.seriesStart],
+    // Left out when nobody is named, so a series counted before these were read keeps its key.
+    [point.skill, point.subagent, point.querySource].some((name) => name !== null) ? [point.skill, point.subagent, point.querySource] : [],
+  ]
+    .flat()
+    .join('|')
+
+const codeLinesSeriesKeyOf = (point: CodeLinesPoint): string =>
+  ['code-lines', point.sessionId, point.model, point.kind, point.seriesStart].join('|')
 
 /**
  * Creates the store of session events and token usage on a SQLite database.
@@ -120,17 +144,29 @@ export const createActivityStore = (database: DatabaseSync): ActivityStore => {
     'INSERT INTO token_usage_series (series_key, tokens) VALUES (?, ?) ON CONFLICT(series_key) DO UPDATE SET tokens = excluded.tokens',
   )
   const insertSample = database.prepare(
-    `INSERT INTO token_usage_samples (session_id, model, token_type, tokens, recorded_at, machine_token_id, account, launch_hint)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO token_usage_samples (session_id, model, token_type, tokens, recorded_at, machine_token_id, account, launch_hint, skill, subagent, query_source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
+  const insertCodeLines = database.prepare('INSERT INTO code_line_samples (session_id, kind, lines, recorded_at) VALUES (?, ?, ?, ?)')
+  const insertError = database.prepare('INSERT INTO agent_errors (session_id, kind, source, detail, occurred_at) VALUES (?, ?, ?, ?, ?)')
 
-  const newTokensOf = (point: TokenUsagePoint): number => {
+  const growthOf = (point: Pick<TokenUsagePoint, 'isCumulative' | 'value'>, seriesKey: string): number => {
     if (!point.isCumulative) return point.value
-    const seriesKey = seriesKeyOf(point)
     const previousRow = readSeries.get(seriesKey)
     const previousTokens = typeof previousRow?.tokens === 'number' ? previousRow.tokens : 0
     writeSeries.run(seriesKey, point.value)
     return Math.max(0, point.value - previousTokens)
+  }
+
+  const inTransaction = (write: () => void): void => {
+    database.exec('BEGIN')
+    try {
+      write()
+      database.exec('COMMIT')
+    } catch (error) {
+      database.exec('ROLLBACK')
+      throw error
+    }
   }
 
   return {
@@ -155,11 +191,10 @@ export const createActivityStore = (database: DatabaseSync): ActivityStore => {
       )
       insertEvent.run(event.sessionId, event.state, event.occurredAt)
     },
-    recordTokenUsage: (points, machineTokenId) => {
-      database.exec('BEGIN')
-      try {
+    recordTokenUsage: (points, machineTokenId) =>
+      inTransaction(() =>
         points
-          .map((point) => ({ point, newTokens: newTokensOf(point) }))
+          .map((point) => ({ point, newTokens: growthOf(point, seriesKeyOf(point)) }))
           .filter(({ newTokens }) => newTokens > 0)
           .forEach(({ point, newTokens }) =>
             insertSample.run(
@@ -171,14 +206,23 @@ export const createActivityStore = (database: DatabaseSync): ActivityStore => {
               machineTokenId,
               point.account,
               point.launchHint,
+              point.skill,
+              point.subagent,
+              point.querySource,
             ),
-          )
-        database.exec('COMMIT')
-      } catch (error) {
-        database.exec('ROLLBACK')
-        throw error
-      }
-    },
+          ),
+      ),
+    recordCodeLines: (points) =>
+      inTransaction(() =>
+        points
+          .map((point) => ({ point, newLines: growthOf(point, codeLinesSeriesKeyOf(point)) }))
+          .filter(({ newLines }) => newLines > 0)
+          .forEach(({ point, newLines }) => insertCodeLines.run(point.sessionId, point.kind, newLines, point.observedAt)),
+      ),
+    recordErrors: (errors) =>
+      inTransaction(() =>
+        errors.forEach((error) => insertError.run(error.sessionId, error.kind, error.source, error.detail, error.occurredAt)),
+      ),
     readSessions: () => database.prepare('SELECT * FROM agent_sessions').all().map(toStoredSession),
     readEventsSince: (since) =>
       database
@@ -205,6 +249,33 @@ export const createActivityStore = (database: DatabaseSync): ActivityStore => {
             machineTokenId: readOptionalText(row, 'machine_token_id'),
             account: readOptionalText(row, 'account'),
             launchHint: readOptionalText(row, 'launch_hint'),
+            skill: readOptionalText(row, 'skill'),
+            subagent: readOptionalText(row, 'subagent'),
+            querySource: readOptionalText(row, 'query_source'),
+          }),
+        ),
+    readCodeLinesSince: (since) =>
+      database
+        .prepare('SELECT session_id, kind, SUM(lines) AS lines FROM code_line_samples WHERE recorded_at >= ? GROUP BY session_id, kind')
+        .all(since)
+        .map(
+          (row): StoredCodeLines => ({
+            sessionId: readText(row, 'session_id'),
+            kind: readText(row, 'kind') === 'removed' ? 'removed' : 'added',
+            lines: Number(row.lines ?? 0),
+          }),
+        ),
+    readErrorsSince: (since) =>
+      database
+        .prepare('SELECT * FROM agent_errors WHERE occurred_at >= ? ORDER BY occurred_at DESC')
+        .all(since)
+        .map(
+          (row): AgentError => ({
+            sessionId: readText(row, 'session_id'),
+            kind: readText(row, 'kind') === 'api' ? 'api' : 'tool',
+            source: readText(row, 'source'),
+            detail: readOptionalText(row, 'detail'),
+            occurredAt: readText(row, 'occurred_at'),
           }),
         ),
   }

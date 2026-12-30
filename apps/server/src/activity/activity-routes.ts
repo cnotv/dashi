@@ -5,29 +5,42 @@ import { bearerTokenOf, limitTo, readJsonBody } from '../app/http.ts'
 import type { AppEnvironment } from '../app/types.ts'
 import { buildSessionsOverview, buildUsageReport, type PullRequestFinder } from './aggregate.ts'
 import { cloudSessionIdOf } from '../session-chat/cloud-conversations.ts'
-import { agentEventFrom, hookChatMessageOf, tokenUsagePointsFrom } from './ingest.ts'
-import { hookPayloadSchema, otlpMetricsSchema } from './schema.ts'
-import type { ActivityDependencies, CloudHookRecorder, UsageStart } from './types.ts'
+import { agentErrorsFrom, agentEventFrom, codeLinesPointsFrom, hookChatMessageOf, tokenUsagePointsFrom } from './ingest.ts'
+import { hookPayloadSchema, otlpLogsSchema, otlpMetricsSchema } from './schema.ts'
+import type { ActivityDependencies, CloudHookRecorder, TextRedactor, UsageStart } from './types.ts'
 
 // Reached by Claude Code and Codex rather than a browser, so they carry an ingest token
 // instead of a sign-in; the session guard lets exactly these through.
-export const ingestApiPaths = ['/api/events', '/api/telemetry/v1/metrics']
+export const ingestApiPaths = ['/api/events', '/api/telemetry/v1/metrics', '/api/telemetry/v1/logs']
 
 const hourMilliseconds = 60 * 60_000
 const createTokenBodySchema = z.object({ label: z.string().trim().min(1).max(80) })
 
-const clampedNumber = (value: string | undefined, fallback: number, minimum: number, maximum: number): number => {
+/**
+ * Reads a number from a query string, falling back when it is missing or not one, and keeps it in range.
+ * @param value The query value.
+ * @param fallback Used when the value is not a number.
+ * @param minimum The smallest value allowed.
+ * @param maximum The largest value allowed.
+ * @returns The whole number to use.
+ */
+export const clampedNumber = (value: string | undefined, fallback: number, minimum: number, maximum: number): number => {
   const parsed = Number(value ?? fallback)
   return Number.isFinite(parsed) ? Math.min(maximum, Math.max(minimum, Math.round(parsed))) : fallback
 }
 
 /**
- * Builds the routes Claude Code and Codex report to: hook events and OTLP token metrics, each behind an ingest token.
+ * Builds the routes Claude Code and Codex report to: hook events, OTLP metrics and OTLP events, each behind an ingest token.
  * @param dependencies The activity store, the ingest tokens and the clock.
  * @param recordCloudHook Takes a cloud session's hooks, which make up its chat.
+ * @param redact Scrubs stored credentials out of error text before it is kept.
  * @returns The routes, mounted under /api.
  */
-export const createIngestRoutes = ({ activityStore, ingestTokens, now }: ActivityDependencies, recordCloudHook: CloudHookRecorder) => {
+export const createIngestRoutes = (
+  { activityStore, ingestTokens, now }: ActivityDependencies,
+  recordCloudHook: CloudHookRecorder,
+  redact: TextRedactor,
+) => {
   const routes = new Hono<AppEnvironment & { Variables: { ingestTokenId: string } }>()
   // The token's id is kept so usage can be told apart by the machine that reported it.
   const requireIngestToken = createMiddleware<{ Variables: { ingestTokenId: string } }>(async (context, next) => {
@@ -69,8 +82,17 @@ export const createIngestRoutes = ({ activityStore, ingestTokens, now }: Activit
   routes.post('/telemetry/v1/metrics', requireIngestToken, limitTo(1024 * 1024), async (context) => {
     const parsedRequest = otlpMetricsSchema.safeParse(await readJsonBody(context.req.raw))
     if (!parsedRequest.success) return context.json({ error: 'Not an OTLP metrics request' }, 400)
-    activityStore.recordTokenUsage(tokenUsagePointsFrom(parsedRequest.data, new Date(now()).toISOString()), context.get('ingestTokenId'))
+    const receivedAt = new Date(now()).toISOString()
+    activityStore.recordTokenUsage(tokenUsagePointsFrom(parsedRequest.data, receivedAt), context.get('ingestTokenId'))
+    activityStore.recordCodeLines(codeLinesPointsFrom(parsedRequest.data, receivedAt))
     // An empty ExportMetricsServiceResponse: everything was accepted.
+    return context.json({})
+  })
+
+  routes.post('/telemetry/v1/logs', requireIngestToken, limitTo(4 * 1024 * 1024), async (context) => {
+    const parsedRequest = otlpLogsSchema.safeParse(await readJsonBody(context.req.raw))
+    if (!parsedRequest.success) return context.json({ error: 'Not an OTLP logs request' }, 400)
+    activityStore.recordErrors(agentErrorsFrom(parsedRequest.data, new Date(now()).toISOString(), redact))
     return context.json({})
   })
 
@@ -101,7 +123,12 @@ export const createActivityRoutes = (
         activityStore.readTokenSamplesSince(windowStartedAt),
         windowStartedAt,
         now(),
-        { starts: listStartsSince(windowStartedAt), modelPrices },
+        {
+          starts: listStartsSince(windowStartedAt),
+          modelPrices,
+          codeLines: activityStore.readCodeLinesSince(windowStartedAt),
+          errors: activityStore.readErrorsSince(windowStartedAt),
+        },
       ),
     )
   })

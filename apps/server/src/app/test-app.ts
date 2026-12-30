@@ -14,6 +14,7 @@ import { createVault } from '../secrets/vault.ts'
 import { createRoutineStore, createSessionStartStore } from '../session-starts/start-store.ts'
 import { loadModelPrices } from '../activity/model-prices.ts'
 import { loadAgentRouting } from '../github/agent-routing.ts'
+import { createRepositoryStore } from '../repos/repository-store.ts'
 import { createApp } from './create-app.ts'
 import type { AppDependencies, ReceivedRestRequest } from './types.ts'
 
@@ -86,7 +87,7 @@ export const createTestApp = (
       },
       runnerScriptPath: fileURLToPath(new URL('../../../runner/src/runner.ts', import.meta.url)),
     },
-    repositories: [{ owner: 'cnotv', name: 'generative-art' }],
+    repositories: createRepositoryStore(database, [{ owner: 'cnotv', name: 'generative-art' }]),
     agentRouting: testAgentRouting,
     secretDefinitions,
     testSecret: async () => ({ ok: true, status: 200, message: 'The provider accepted the key' }),

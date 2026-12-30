@@ -3,6 +3,17 @@ export interface RepositoryReference {
   name: string
 }
 
+// A repository the reader can turn on or off on the Repositories page.
+export interface RepositoryChoice extends RepositoryReference {
+  isMonitored: boolean
+}
+
+export interface RepositorySettings {
+  repositories: RepositoryChoice[]
+  // Why the list may be missing repositories, such as nobody being signed in with GitHub.
+  notice: string | null
+}
+
 export type GateState = 'success' | 'failure' | 'pending' | 'neutral' | 'skipped'
 
 export interface CheckGate {
@@ -265,6 +276,12 @@ export interface CostTotals {
   unpricedTokens: number
 }
 
+// Lines an agent's edits added and removed, rewrites of the same line included.
+export interface LineTotals {
+  added: number
+  removed: number
+}
+
 export interface AgentSessionSummary {
   sessionId: string
   provider: AgentProvider
@@ -278,6 +295,12 @@ export interface AgentSessionSummary {
   lastEventAt: string
   tokens: TokenTotals
   cost: CostTotals
+  // Null for an agent that reports no line counts.
+  lines: LineTotals | null
+  errorCount: number
+  // The skills and subagents that spent the session's tokens, the largest share first.
+  skills: string[]
+  subagents: string[]
   // What started the session, such as "Dashi board (laptop runner)" or "CodePilot", and what paid for it.
   triggeredBy: string
   billedThrough: string
@@ -293,6 +316,53 @@ export interface SessionTimelineSegment {
 export interface SessionsOverview {
   sessions: AgentSessionSummary[]
   timeline: SessionTimelineSegment[]
+  windowStartedAt: string
+  generatedAt: string
+}
+
+export type AgentErrorKind = 'api' | 'tool'
+
+export interface AgentError {
+  sessionId: string
+  kind: AgentErrorKind
+  // The model of a failed API request, or the tool that failed.
+  source: string
+  detail: string | null
+  occurredAt: string
+}
+
+export type CiRunState = 'running' | 'success' | 'failure' | 'cancelled' | 'other'
+
+export interface CiRun {
+  runId: number
+  repository: RepositoryReference
+  workflow: string
+  title: string
+  url: string
+  // What triggered the run, such as push or pull_request.
+  event: string
+  branch: string | null
+  pullRequestNumber: number | null
+  state: CiRunState
+  startedAt: string
+  endedAt: string | null
+}
+
+// What a pull request changes against its base, whoever wrote it.
+export interface PullRequestChange {
+  repository: RepositoryReference
+  number: number
+  branch: string
+  lines: LineTotals
+}
+
+export interface ProcessesReport {
+  sessions: AgentSessionSummary[]
+  ciRuns: CiRun[]
+  pullRequests: PullRequestChange[]
+  errors: AgentError[]
+  // What could not be read from GitHub, one line each; the rest of the report still holds.
+  problems: string[]
   windowStartedAt: string
   generatedAt: string
 }
@@ -339,6 +409,14 @@ export interface UsageBySource {
   tokens: TokenTotals
 }
 
+// Tokens grouped by the skill or the subagent that spent them.
+export interface UsageByPart {
+  part: string
+  sessionCount: number
+  tokens: TokenTotals
+  cost: CostTotals
+}
+
 export interface UsageReport {
   windowStartedAt: string
   generatedAt: string
@@ -353,6 +431,8 @@ export interface UsageReport {
   byBilling: UsageBySource[]
   byMachine: UsageBySource[]
   byAgent: UsageBySource[]
+  bySkill: UsageByPart[]
+  bySubagent: UsageByPart[]
 }
 
 export interface MachineTokenSummary {

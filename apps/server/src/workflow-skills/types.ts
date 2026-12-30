@@ -1,7 +1,8 @@
 import type { z } from 'zod'
-import type { RepositoryReference, WorkflowSkillsPullRequest, WorkflowSkillsStatus } from '@dashi/contracts'
+import type { WorkflowSkillsPullRequest, WorkflowSkillsStatus } from '@dashi/contracts'
 import type { DashboardSession } from '../auth/types.ts'
 import type { GithubRestFetcher } from '../github/types.ts'
+import type { RepositoryStore } from '../repos/types.ts'
 import type { treeEntrySchema } from './schema.ts'
 
 export type TreeEntry = z.infer<typeof treeEntrySchema>
@@ -33,7 +34,7 @@ export type WorkflowSkillsStatusResult = GithubResult<WorkflowSkillsStatus>
 export type WorkflowSkillsPullRequestResult = GithubResult<WorkflowSkillsPullRequest>
 
 export interface WorkflowSkillsDependencies {
-  repositories: RepositoryReference[]
+  repositories: RepositoryStore
   githubTokenOf: (session: DashboardSession | null) => string | null
   createGithubRestFetcher: (token: string) => GithubRestFetcher
   cacheMilliseconds: number

@@ -3,12 +3,14 @@ import type {
   AgentSessionState,
   AgentSessionSummary,
   CostTotals,
+  LineTotals,
   RepositoryReference,
   SessionTimelineSegment,
   SessionsOverview,
   TokenTotals,
   UsageByDay,
   UsageByModel,
+  UsageByPart,
   UsageByRepository,
   UsageBySource,
   UsageByWork,
@@ -18,7 +20,7 @@ import { issueNumberFromBranch } from '../github/status.ts'
 import { agentProviderOf } from './ingest.ts'
 import { costOfSamples } from './model-prices.ts'
 import { billingLabelOf, originNoteOf, triggerLabelerFor } from './origin.ts'
-import type { StoredEvent, StoredSession, StoredTokenSample, UsageSourceLookups } from './types.ts'
+import type { SessionLookups, StoredCodeLines, StoredEvent, StoredSession, StoredTokenSample, UsageSourceLookups } from './types.ts'
 
 // A session that has said nothing for this long is not running any more, even though it never
 // sent SessionEnd: a closed laptop or a killed terminal never does.
@@ -79,6 +81,18 @@ export const buildTimeline = (events: StoredEvent[], windowStartedAt: string, no
       .filter((segment): segment is SessionTimelineSegment => segment !== null),
   )
 
+const linesOf = (session: StoredSession, codeLines: StoredCodeLines[]): LineTotals | null => {
+  const linesOfKind = (kind: StoredCodeLines['kind']): number =>
+    codeLines.filter((change) => change.kind === kind).reduce((total, change) => total + change.lines, 0)
+  return session.provider === 'claude' ? { added: linesOfKind('added'), removed: linesOfKind('removed') } : null
+}
+
+const namesByTokens = (samples: StoredTokenSample[], nameOf: (sample: StoredTokenSample) => string | null): string[] =>
+  labelsByTokens(
+    samples.filter((sample) => nameOf(sample) !== null),
+    (sample) => nameOf(sample) ?? '',
+  )
+
 const stateOrder: Record<AgentSessionState, number> = { working: 0, waiting: 1, idle: 2, inactive: 3, ended: 4 }
 
 /**
@@ -88,7 +102,7 @@ const stateOrder: Record<AgentSessionState, number> = { working: 0, waiting: 1, 
  * @param samples The token samples inside the window.
  * @param windowStartedAt Where the window starts.
  * @param now The current time in milliseconds.
- * @param lookups The board starts, to tell the sessions the board started.
+ * @param lookups The board starts, the model prices, and the lines and errors inside the window.
  * @returns The sessions, running ones first, and the timeline.
  */
 export const buildSessionsOverview = (
@@ -97,9 +111,11 @@ export const buildSessionsOverview = (
   samples: StoredTokenSample[],
   windowStartedAt: string,
   now: number,
-  lookups: Pick<UsageSourceLookups, 'starts' | 'modelPrices'>,
+  lookups: SessionLookups,
 ): SessionsOverview => {
   const samplesBySession = groupBy(samples, (sample) => sample.sessionId)
+  const codeLinesBySession = groupBy(lookups.codeLines, (change) => change.sessionId)
+  const errorsBySession = groupBy(lookups.errors, (error) => error.sessionId)
   const triggerOf = triggerLabelerFor(lookups.starts)
   const summaries = sessions
     .filter((session) => session.lastEventAt >= windowStartedAt)
@@ -117,6 +133,10 @@ export const buildSessionsOverview = (
         lastEventAt: session.lastEventAt,
         tokens: sumTokens(samplesBySession.get(session.sessionId) ?? []),
         cost: costOfSamples(samplesBySession.get(session.sessionId) ?? [], lookups.modelPrices),
+        lines: linesOf(session, codeLinesBySession.get(session.sessionId) ?? []),
+        errorCount: errorsBySession.get(session.sessionId)?.length ?? 0,
+        skills: namesByTokens(samplesBySession.get(session.sessionId) ?? [], (sample) => sample.skill),
+        subagents: namesByTokens(samplesBySession.get(session.sessionId) ?? [], (sample) => sample.subagent),
         triggeredBy: triggerOf(session, samplesBySession.get(session.sessionId)?.[0]?.launchHint ?? null),
         billedThrough: billingLabelOf(session, samplesBySession.get(session.sessionId)?.[0]),
       }),
@@ -241,6 +261,11 @@ export const buildUsageReport = (
     .map(([model, group]): UsageByModel => ({ model, tokens: sumTokens(group), cost: costOf(group) }))
     .sort(byTotalDescending)
 
+  const partRows = (partOf: (sample: StoredTokenSample) => string): UsageByPart[] =>
+    [...groupBy(samples, partOf).entries()]
+      .map(([part, group]): UsageByPart => ({ part, sessionCount: distinctSessions(group), tokens: sumTokens(group), cost: costOf(group) }))
+      .sort(byTotalDescending)
+
   // Codex sends no token metrics, so its sessions in the period are counted with no tokens.
   const codexSessionCount = sessions.filter((session) => session.provider === 'codex' && session.lastEventAt >= windowStartedAt).length
   const codexRows: UsageBySource[] =
@@ -267,5 +292,7 @@ export const buildUsageReport = (
     byTrigger: sourceRows(samples, triggerOfSample, (label) => ({ label, note: originNoteOf(label) })),
     byBilling: sourceRows(samples, billingOfSample, (label) => ({ label, note: originNoteOf(label) })),
     byAgent,
+    bySkill: partRows((sample) => sample.skill ?? 'No skill'),
+    bySubagent: partRows((sample) => sample.subagent ?? (sample.querySource === 'subagent' ? 'Unnamed subagent' : 'Main session')),
   }
 }
