@@ -625,6 +625,56 @@ body {
   }
 }
 
+.connect-designo-card {
+  max-width: 520px;
+}
+
+/* A button centres its content, which would set the pictures of one row at different heights. */
+.design-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.design-search {
+  flex: 0 1 280px;
+}
+
+.design-picture {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  overflow: hidden;
+  border-radius: var(--radius-3);
+  background: var(--gray-a3);
+}
+
+.design-picture img {
+  display: block;
+  width: 100%;
+}
+
+/* In the grid every card is as tall as the next, so a tall page shows its top. */
+.rt-Card .design-picture {
+  aspect-ratio: 16 / 10;
+  min-height: 0;
+}
+
+.rt-Card .design-picture img {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.design-name,
+.design-comment-text {
+  overflow-wrap: anywhere;
+}
+
+.design-comment-text {
+  white-space: pre-wrap;
+}
+
 .changed-file {
   border: 1px solid var(--gray-a5);
   border-radius: var(--radius-3);

@@ -9,6 +9,8 @@ import { createMachineTokenStore } from './machine-tokens/machine-token-store.ts
 import { createApp } from './app/create-app.ts'
 import { createGitHubAuthClient } from './auth/github-auth.ts'
 import { createSessionStore } from './auth/session-store.ts'
+import { createDesignoConnectionStore } from './designo/connection-store.ts'
+import { fetchDesigno } from './designo/tool-caller.ts'
 import { loadModelPrices } from './activity/model-prices.ts'
 import { loadAgentRouting } from './github/agent-routing.ts'
 import { createGithubGraphqlFetcher } from './github/board.ts'
@@ -81,9 +83,12 @@ const app = createApp({
   createGraphqlFetcher: createGithubGraphqlFetcher,
   createGithubRestFetcher,
   createNetlifyFetcher,
+  designoConnectionStore: createDesignoConnectionStore(database, vault),
+  fetchDesigno,
   mediaCacheDirectory: join(settings.dataDirectory, 'pr-media'),
   cliScriptPath: join(workspaceRoot, 'apps/cli/src/dashi.ts'),
   openCodeReporterPath: join(workspaceRoot, 'apps/opencode-plugin/src/opencode-reporter.ts'),
+  publicUrl: settings.publicUrl,
   allowedHostNames: settings.allowedHostNames,
   boardCacheMilliseconds: 60_000,
   now: Date.now,

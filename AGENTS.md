@@ -128,7 +128,7 @@ hand is an MP4, never a GIF.
 - **Production:** `pnpm build && pnpm start`, or `docker compose up` (published on 127.0.0.1);
   in the cloud, `docker-compose.cloud.yml` on one private port behind the server's existing
   reverse proxy, deployed by `.github/workflows/deploy.yml`
-- **Routes:** `/sessions` (default), `/processes`, `/issues`, `/usage`, `/repositories`, `/credentials`
+- **Routes:** `/sessions` (default), `/processes`, `/issues`, `/designs`, `/usage`, `/repositories`, `/credentials`
 - **Checks:** `pnpm lint --max-warnings 0`, `pnpm typecheck`, `pnpm test`
 - **Container smoke test** (what CI runs per mode): `cp .github/ci/<mode>.env .env`,
   `docker compose --file <compose file> up --build --detach --wait`, then

@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import boardResponseFixture from '../github/fixtures/board-response.json' with { type: 'json' }
 import { createActivityStore } from '../activity/activity-store.ts'
 import { createMachineTokenStore } from '../machine-tokens/machine-token-store.ts'
+import { createDesignoConnectionStore } from '../designo/connection-store.ts'
 import { createSessionStore } from '../auth/session-store.ts'
 import type { AuthDependencies } from '../auth/types.ts'
 import { generateKeyMaterial } from '../secrets/crypto.ts'
@@ -101,9 +102,12 @@ export const createTestApp = (
       return restResponses[path] ?? new Response('{}', { status: 404 })
     },
     createNetlifyFetcher: () => async () => new Response('{}', { status: 404 }),
+    designoConnectionStore: createDesignoConnectionStore(database, vault),
+    fetchDesigno: async () => new Response('{}', { status: 404 }),
     mediaCacheDirectory: mkdtempSync(join(tmpdir(), 'dashi-media-')),
     cliScriptPath: fileURLToPath(new URL('../../../cli/src/dashi.ts', import.meta.url)),
     openCodeReporterPath: fileURLToPath(new URL('../../../opencode-plugin/src/opencode-reporter.ts', import.meta.url)),
+    publicUrl: `http://${testHost}`,
     allowedHostNames: ['localhost', '127.0.0.1'],
     boardCacheMilliseconds: 60_000,
     now: () => clock.now,

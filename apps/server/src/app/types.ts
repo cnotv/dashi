@@ -1,5 +1,6 @@
 import type { ActivityDependencies } from '../activity/types.ts'
 import type { AuthDependencies, DashboardSession } from '../auth/types.ts'
+import type { DesignoConnectionStore, DesignoFetcher } from '../designo/types.ts'
 import type { AgentRouting } from '../github/agent-routing.ts'
 import type { GithubRestFetcher, GithubRestRequest, GraphqlFetcher } from '../github/types.ts'
 import type { NetlifyFetcher } from '../netlify/types.ts'
@@ -19,9 +20,13 @@ export interface AppDependencies {
   createGraphqlFetcher: (token: string) => GraphqlFetcher
   createGithubRestFetcher: (token: string) => GithubRestFetcher
   createNetlifyFetcher: (token: string) => NetlifyFetcher
+  designoConnectionStore: DesignoConnectionStore
+  fetchDesigno: DesignoFetcher
   mediaCacheDirectory: string
   cliScriptPath: string
   openCodeReporterPath: string
+  // Where the browser reaches Dashi, which is where Designo sends it back to.
+  publicUrl: string
   allowedHostNames: string[]
   boardCacheMilliseconds: number
   now: () => number

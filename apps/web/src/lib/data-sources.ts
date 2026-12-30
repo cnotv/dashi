@@ -56,4 +56,9 @@ export const dataSources: Record<DataSourceId, DataSource> = {
     description: 'Each connected machine reports with its own ingest token, so the tokens it sends are counted under its name.',
     docsUrl: 'https://github.com/cnotv/dashi#set-up-a-machine-with-the-dashi-cli',
   },
+  designo: {
+    label: 'Designo',
+    description: "Dashi reads the designs, their pages, pictures and open comments from your Designo server's /mcp endpoint, with the access you allowed there. It changes nothing.",
+    docsUrl: 'https://github.com/cnotv/dashi#designs',
+  },
 }

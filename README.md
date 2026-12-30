@@ -194,6 +194,7 @@ sends.
 | [Claude Code routines](https://code.claude.com/docs/en/routines) | A session started on claude.ai | Called by the server | Cloud starts in Started from the board |
 | [Laptop runner](#the-laptop-runner) | Starts run on your machine, an open chat's transcript from `~/.claude/projects`, and chat messages sent on to cloud sessions | Polls `/api/runner/*` | Laptop starts, the session chat, and `DASHI_START_ID` on the sessions it starts |
 | [Workflow plugin hook](https://github.com/cnotv/agent-base#what-the-reporter-sends) | What launched each session and what pays for it, as kinds: entrypoint, terminal, launching app, billing kind, API host, Dashi start id; the cloud session it runs in | `POST /api/events` headers | Triggered by and Billed through on Usage and Sessions; which start a cloud chat belongs to |
+| [Designo](#designs) | Designs, their pages, pictures and open comments | Fetched by the server | Designs |
 | [Dashi machine token](#set-up-a-machine-with-the-dashi-cli) | Which connected machine sent a report | Every ingest request | By machine on Usage |
 
 Codex sends no token metrics, so Codex sessions show n/a for tokens, and Usage lists them under By agent with no tokens. OpenCode's reporter sends each answer's tokens, so OpenCode sessions count like Claude Code's.
@@ -370,6 +371,32 @@ start sessions, merge and close there. It takes effect at once and is kept in th
 sessions are recorded from any repository, monitored or not.
 
 A repository GitHub does not list can be added as `owner/name`; Dashi checks it can read it first.
+
+## Designs
+
+**Designs** lists the designs of your [Designo](https://github.com/cnotv/designo) server, newest first:
+a picture of the first page, when it last changed, and how many comments are open. Search by name, or
+turn on **Only with open comments**. A design opens in a drawer with its open comments and every page
+as a picture, each linked to that page in Designo. Dashi changes nothing there.
+
+To connect, open **Designs**, type your Designo's address and press **Connect**. You sign in on Designo
+and allow Dashi on its consent page.
+
+- Designo needs [Sign in with Google](https://cnotv.github.io/designo/guides/self-hosting#sign-in-with-google)
+  turned on, since that is what gives it the `/mcp` endpoint Dashi reads. The address is `https`, or
+  `http` on the machine Dashi runs on.
+- Dashi's server has to reach that address, and the browser has to reach Dashi at `DASHI_PUBLIC_URL`,
+  where Designo sends it back to `/api/designo/callback`.
+- The vault has to be set up and unlocked: Dashi keeps its Designo tokens encrypted there and renews
+  them itself. Unused for 30 days, they run out and Dashi asks you to connect again.
+- One Designo account is connected at a time, and everyone who can sign in to this Dashi sees its designs.
+- The access Designo grants is the one it gives any agent, which includes editing. Dashi only calls
+  `list_files`, `list_pages`, `get_comments`, `get_document_tree` and `get_screenshot`.
+- **Disconnect** forgets the tokens and ends the access in Designo, where Dashi is also listed under
+  **Connected agents**.
+
+Pictures are drawn by Designo when they are first shown, four at a time, so a long list fills in
+gradually; the browser then keeps each one until its design is saved again.
 
 ## Board cards
 

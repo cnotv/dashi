@@ -19,6 +19,17 @@ describe('setTicketAgent in demo mode', () => {
 })
 
 describe('createDemoApi', () => {
+  it('has details for every design it lists, with as many comments as the list says', async () => {
+    const demoApi = createDemoApi()
+    const overview = await demoApi.readDesigns()
+    const designs = overview.state === 'connected' ? overview.designs : []
+    const commentCounts = await Promise.all(designs.map(async (design) => (await demoApi.readDesignDetails(design.fileId)).comments.length))
+    expect(designs.length).toBeGreaterThan(0)
+    expect(commentCounts).toEqual(designs.map((design) => design.openCommentCount))
+    await demoApi.disconnectDesigno()
+    expect(await demoApi.readDesigns()).toEqual({ state: 'disconnected' })
+  })
+
   it('serves a board for whichever repository is asked for', async () => {
     const demoApi = createDemoApi()
     const [firstRepository] = await demoApi.listRepositories()

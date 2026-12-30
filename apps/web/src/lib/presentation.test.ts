@@ -33,6 +33,7 @@ describe('number and time formats', () => {
     const now = Date.parse('2026-09-29T10:00:00Z')
     expect(formatTimeAgo('2026-09-29T09:59:30Z', now)).toBe('just now')
     expect(formatTimeAgo('2026-09-29T09:15:00Z', now)).toBe('45 min ago')
+    expect(formatTimeAgo('2026-09-21T09:00:00Z', now)).toBe('8 days ago')
   })
 })
 
