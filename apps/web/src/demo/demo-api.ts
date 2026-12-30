@@ -5,6 +5,7 @@ import type {
   MachineTokenKind,
   MachineTokenSummary,
   NetlifyStatus,
+  RepositoryChoice,
   RepositoryReference,
   SecretEntrySummary,
   SecretSummary,
@@ -22,13 +23,14 @@ import {
   sampleChatMessages,
   sampleCloudChatMessages,
   sampleIngestTokens,
+  sampleProcessesReport,
   sampleRunnerTokens,
   sampleSessionStarts,
   sampleSessionsOverview,
   sampleUsageReport,
 } from './sample-activity'
 import { applyDemoPullRequestOutcomes, applyDemoTicketAgents, demoMediaUrls, demoProposedAgentLine, sampleBoardColumns, samplePullRequestFiles } from './sample-board'
-import { demoUser, sampleOpenRouterModels, sampleRepositories, sampleSecrets } from './sample-data'
+import { demoUser, sampleOpenRouterModels, sampleRepositories, sampleRepositoryChoices, sampleSecrets } from './sample-data'
 
 // The same limits the server answers with, so the dialog behaves as it would against one.
 const demoAttachmentLimits = { fileCount: 5, fileTargetBytes: 8 * 1024 * 1024, inlineTargetBytes: 40 * 1024 }
@@ -68,6 +70,7 @@ export const createDemoApi = (): DashboardApi => {
     createdIssues: Map<string, IssueSummary[]>
     ticketAgents: Map<number, TicketAgent>
     workflowSkillsPullRequests: Map<string, WorkflowSkillsPullRequest>
+    repositoryChoices: RepositoryChoice[]
   } = {
     secrets: sampleSecrets.map((secret) => ({ ...secret })),
     machineTokens: { ingest: sampleIngestTokens.map((token) => ({ ...token })), runner: sampleRunnerTokens.map((token) => ({ ...token })) },
@@ -79,6 +82,7 @@ export const createDemoApi = (): DashboardApi => {
     createdIssues: new Map(),
     ticketAgents: new Map(),
     workflowSkillsPullRequests: new Map(),
+    repositoryChoices: sampleRepositoryChoices,
   }
   const chatMessagesOf = (chatKey: string, isCloud: boolean): ChatMessage[] =>
     demoMemory.chatMessages.get(chatKey) ?? (isCloud ? sampleCloudChatMessages : sampleChatMessages)
@@ -134,7 +138,16 @@ export const createDemoApi = (): DashboardApi => {
       replaceEntries(name, entriesOf(name).map((entry) => ({ ...entry, isInUse: entry.entryId === entryId }))),
     deleteSecretEntry: async (name, entryId) => replaceEntries(name, entriesOf(name).filter((entry) => entry.entryId !== entryId)),
     testSecretEntry: async () => ({ ok: true, status: null, message: 'Demo mode: nothing was sent' }),
-    listRepositories: async () => sampleRepositories,
+    listRepositories: async () =>
+      demoMemory.repositoryChoices.filter((choice) => choice.isMonitored).map(({ owner, name }) => ({ owner, name })),
+    readRepositorySettings: async () => ({ repositories: demoMemory.repositoryChoices, notice: null }),
+    setRepositoryMonitored: async (repository, isMonitored) => {
+      const isListed = demoMemory.repositoryChoices.some((choice) => repositoryKey(choice) === repositoryKey(repository))
+      demoMemory.repositoryChoices = isListed
+        ? demoMemory.repositoryChoices.map((choice) => (repositoryKey(choice) === repositoryKey(repository) ? { ...choice, isMonitored } : choice))
+        : [...demoMemory.repositoryChoices, { ...repository, isMonitored }]
+    },
+    readProcesses: async (hours) => sampleProcessesReport(hours, Date.now()),
     readBoard: async (repository) => ({
       repository,
       columns: withCreatedIssues(

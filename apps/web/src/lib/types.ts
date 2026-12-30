@@ -1,4 +1,8 @@
 import type {
+  RepositorySettings,
+  ProcessesReport,
+  LineTotals,
+  CostTotals,
   AgentSessionState,
   StartAgent,
   ChatDelivery,
@@ -192,6 +196,9 @@ export interface DashboardApi {
   deleteSecretEntry: (name: string, entryId: string) => Promise<void>
   testSecretEntry: (name: string, entryId: string) => Promise<SecretTestResult>
   listRepositories: () => Promise<RepositoryReference[]>
+  readRepositorySettings: () => Promise<RepositorySettings>
+  setRepositoryMonitored: (repository: RepositoryReference, isMonitored: boolean) => Promise<void>
+  readProcesses: (hours: number) => Promise<ProcessesReport>
   readBoard: (repository: RepositoryReference, refresh: boolean) => Promise<Board>
   pullRequestMediaUrl: (repository: RepositoryReference, pullRequest: PullRequestSummary, kind: PreviewMediaKind) => string
   mergePullRequest: (repository: RepositoryReference, pullRequest: PullRequestSummary) => Promise<void>
@@ -225,6 +232,49 @@ export interface DashboardApi {
   readRoutineSettings: (repository: RepositoryReference) => Promise<RoutineSettings>
   saveRoutineSettings: (repository: RepositoryReference, routineId: string, token: string) => Promise<void>
   deleteRoutineSettings: (repository: RepositoryReference) => Promise<void>
+}
+
+export type ProcessKind = 'agent' | 'ci'
+
+// An agent session or a CI run, as one row of the Processes table.
+export interface ProcessRow {
+  rowKey: string
+  kind: ProcessKind
+  title: string
+  url: string | null
+  repository: RepositoryReference | null
+  branch: string | null
+  pullRequestNumber: number | null
+  // The agent, or the workflow of a CI run.
+  runBy: string
+  skills: string[]
+  subagents: string[]
+  statusLabel: string
+  statusColor: RadixColor
+  startedAt: string
+  durationMilliseconds: number
+  lines: LineTotals | null
+  pullRequestLines: LineTotals | null
+  // Null for an agent that reports no errors, and for a CI run, whose status says whether it failed.
+  errorCount: number | null
+  cost: CostTotals | null
+  hasProblem: boolean
+}
+
+export interface ProcessFilters {
+  kind: ProcessKind | 'all'
+  repositoryKey: string | null
+  onlyProblems: boolean
+}
+
+export interface ProcessTotals {
+  sessionCount: number
+  ciRunCount: number
+  failedCiRunCount: number
+  finishedCiRunCount: number
+  errorCount: number
+  lines: LineTotals
+  cost: CostTotals
 }
 
 export type ChartedSessionState = Extract<AgentSessionState, 'working' | 'waiting' | 'idle'>
@@ -297,6 +347,7 @@ export type DataSourceId =
   | 'opencode-reporter'
   | 'claude-code-otel'
   | 'github-graphql'
+  | 'github-actions'
   | 'claude-code-routines'
   | 'laptop-runner'
   | 'workflow-status-hook'

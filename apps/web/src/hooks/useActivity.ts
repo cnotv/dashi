@@ -15,6 +15,14 @@ export const useSessionsOverview = (hours: number) =>
   usePolledResource(`sessions-${hours}`, () => dashboardApi.readSessions(hours), sessionsPollMilliseconds)
 
 /**
+ * Loads the Processes page and refreshes it every minute, as often as the server asks GitHub again.
+ * @param hours The window to show.
+ * @returns The report, any error, and whether it is from an earlier window.
+ */
+export const useProcesses = (hours: number) =>
+  usePolledResource(`processes-${hours}`, () => dashboardApi.readProcesses(hours), usagePollMilliseconds)
+
+/**
  * Loads the Usage page and refreshes it every minute.
  * @param days The period to show.
  * @returns The report, any error, and whether it is from an earlier period.

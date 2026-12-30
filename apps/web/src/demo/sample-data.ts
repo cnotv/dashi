@@ -1,10 +1,16 @@
-import type { OpenRouterModel, RepositoryReference, SecretSummary, SignedInUser } from '@dashi/contracts'
+import type { OpenRouterModel, RepositoryChoice, RepositoryReference, SecretSummary, SignedInUser } from '@dashi/contracts'
 
 export const demoUser: SignedInUser = { login: 'demo', avatarUrl: '' }
 
 export const sampleRepositories: RepositoryReference[] = [
   { owner: 'cnotv', name: 'example' },
   { owner: 'cnotv', name: 'example-api' },
+]
+
+export const sampleRepositoryChoices: RepositoryChoice[] = [
+  ...sampleRepositories.map((repository) => ({ ...repository, isMonitored: true })),
+  { owner: 'cnotv', name: 'example-docs', isMonitored: false },
+  { owner: 'cnotv', name: 'example-site', isMonitored: false },
 ]
 
 // A few of OpenRouter's models, as the dashboard serves them: sorted by name, free ones marked.
