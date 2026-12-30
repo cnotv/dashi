@@ -8,6 +8,7 @@ import type { CloudHookRecorder } from '../activity/types.ts'
 import type { PullRequestFinder } from '../activity/aggregate.ts'
 import { authCookieNamesFor, cookieOptionsFor, createAuthRoutes, publicApiPaths } from '../auth/auth-routes.ts'
 import { createSessionRenewer } from '../auth/session-credentials.ts'
+import { createDesignoRoutes } from '../designo/designo-routes.ts'
 import { fetchPullRequestBodyHtml, fetchRepositoryBoard } from '../github/board.ts'
 import { mediaUrlFromBodyHtml } from '../github/media.ts'
 import { ticketAgentSchema } from '../github/agent-line.ts'
@@ -295,6 +296,17 @@ export const createApp = (dependencies: AppDependencies): Hono<AppEnvironment> =
       githubTokenOf,
       createGithubRestFetcher: dependencies.createGithubRestFetcher,
       cacheMilliseconds: dependencies.boardCacheMilliseconds,
+      now: dependencies.now,
+    }),
+  )
+  app.route(
+    '/api',
+    createDesignoRoutes({
+      connectionStore: dependencies.designoConnectionStore,
+      vault,
+      fetchDesigno: dependencies.fetchDesigno,
+      publicUrl: dependencies.publicUrl,
+      secureCookies: auth.secureCookies,
       now: dependencies.now,
     }),
   )

@@ -648,3 +648,45 @@ export interface MachineIdentity {
   lastUsedAt: string | null
 }
 
+
+export interface DesignSummary {
+  fileId: string
+  name: string
+  updatedAt: string
+  // Null when Designo listed the design but its comments could not be read.
+  openCommentCount: number | null
+}
+
+// The address is the Designo server's origin, which the links to its designs are built on.
+export type DesignsOverview =
+  | { state: 'disconnected' }
+  | { state: 'vault-locked'; address: string }
+  | { state: 'signed-out'; address: string }
+  | { state: 'connected'; address: string; designs: DesignSummary[] }
+
+export interface DesignPage {
+  pageId: string
+  name: string
+}
+
+export interface DesignComment {
+  commentId: string
+  text: string
+  author: string
+  createdAt: string
+}
+
+export interface DesignDetails {
+  pages: DesignPage[]
+  comments: DesignComment[]
+}
+
+// Where the browser goes to allow Dashi in Designo.
+export interface DesignoAuthorization {
+  authorizeUrl: string
+}
+
+export interface DesignoDisconnection {
+  // False when Designo could not be told, so its own list of connected agents still names Dashi.
+  isRevoked: boolean
+}
