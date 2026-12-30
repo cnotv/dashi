@@ -75,6 +75,7 @@ describe('session chat', () => {
       title: null,
       folder: null,
       origin: { launcher: null, terminal: null, launchingApp: null, billing: null, apiHost: null, startId: null },
+      project: null,
       occurredAt: new Date(clock.now).toISOString(),
     })
     await readChat()
@@ -188,6 +189,7 @@ describe('session chat', () => {
       title: null,
       folder: null,
       origin: { launcher: null, terminal: null, launchingApp: null, billing: null, apiHost: 'openrouter.ai', startId },
+      project: null,
       occurredAt: new Date(clock.now).toISOString(),
     })
     expect((await app.request(jsonRequest('POST', chatPath, { text: 'Carry on' }))).status).toBe(201)
@@ -259,6 +261,15 @@ describe('cloud session chat', () => {
       '/workflow:start https://github.com/cnotv/generative-art/issues/42',
       'Opened the draft pull request; pushed with [redacted]',
     ])
+  })
+
+  it("shows only the person's own words of a Claude project's prompts", async () => {
+    const { reportHook, readStartChat } = await setUpRoutineStart()
+    const wakeOf = (from: string, text: string): string =>
+      `<wake reason="mention">\n<project id="chan_01Demo" name="Demo">\n<message trigger="true" from="${from}">${text}</message>\n</project>\n</wake>`
+    await reportHook({ hook_event_name: 'UserPromptSubmit', prompt: wakeOf('human', 'Add a &quot;Retry&quot; button') })
+    await reportHook({ hook_event_name: 'UserPromptSubmit', prompt: wakeOf('system', 'Checks passed') })
+    expect((await readStartChat()).messages.map((message) => message.text)).toEqual(['Add a "Retry" button'])
   })
 
   it('opens the same chat from the Sessions table, by the session id its hooks report', async () => {

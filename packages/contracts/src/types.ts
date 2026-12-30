@@ -282,6 +282,14 @@ export interface LineTotals {
   removed: number
 }
 
+// The Claude project a session works for. The project's own conversation has no thread id, and the
+// name is null until a report carries it.
+export interface ClaudeProject {
+  projectId: string
+  name: string | null
+  threadId: string | null
+}
+
 export interface AgentSessionSummary {
   sessionId: string
   provider: AgentProvider
@@ -304,6 +312,7 @@ export interface AgentSessionSummary {
   // What started the session, such as "Dashi board (laptop runner)" or "CodePilot", and what paid for it.
   triggeredBy: string
   billedThrough: string
+  project: ClaudeProject | null
 }
 
 export interface SessionTimelineSegment {

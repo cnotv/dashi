@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { AgentError, AgentSessionState } from '@dashi/contracts'
+import type { AgentError, AgentSessionState, ClaudeProject } from '@dashi/contracts'
 import { agentProviderOf } from './ingest.ts'
 import { sessionBillingOf } from './origin.ts'
 import type { ActivityStore, AgentEvent, CodeLinesPoint, StoredCodeLines, StoredEvent, StoredSession, StoredTokenSample, TokenType, TokenUsagePoint } from './types.ts'
@@ -52,7 +52,7 @@ const createSchema = (database: DatabaseSync): void => {
   `)
   // Added after the first release; a database from before gets the columns on start.
   const sessionColumns = database.prepare('PRAGMA table_info(agent_sessions)').all().map((column) => String(column.name))
-  const addedColumns = ['title', 'folder', 'launcher', 'terminal_app', 'launching_app', 'billing', 'api_host', 'start_id']
+  const addedColumns = ['title', 'folder', 'launcher', 'terminal_app', 'launching_app', 'billing', 'api_host', 'start_id', 'project_id', 'project_name', 'project_thread_id']
   addedColumns
     .filter((column) => !sessionColumns.includes(column))
     .forEach((column) => database.exec(`ALTER TABLE agent_sessions ADD COLUMN ${column} TEXT`))
@@ -73,6 +73,13 @@ const readText = (row: Record<string, unknown>, column: string): string => Strin
 const readOptionalText = (row: Record<string, unknown>, column: string): string | null =>
   typeof row[column] === 'string' ? row[column] : null
 
+const toProject = (row: Record<string, unknown>): ClaudeProject | null => {
+  const projectId = readOptionalText(row, 'project_id')
+  return projectId === null
+    ? null
+    : { projectId, name: readOptionalText(row, 'project_name'), threadId: readOptionalText(row, 'project_thread_id') }
+}
+
 const toStoredSession = (row: Record<string, unknown>): StoredSession => {
   const owner = readOptionalText(row, 'repository_owner')
   const name = readOptionalText(row, 'repository_name')
@@ -91,6 +98,7 @@ const toStoredSession = (row: Record<string, unknown>): StoredSession => {
       apiHost: readOptionalText(row, 'api_host'),
       startId: readOptionalText(row, 'start_id'),
     },
+    project: toProject(row),
     state: toState(readText(row, 'state')),
     startedAt: readText(row, 'started_at'),
     lastEventAt: readText(row, 'last_event_at'),
@@ -121,8 +129,9 @@ export const createActivityStore = (database: DatabaseSync): ActivityStore => {
   createSchema(database)
   const upsertSession = database.prepare(`
     INSERT INTO agent_sessions (session_id, provider, repository_owner, repository_name, branch, title, folder, state, started_at, last_event_at,
-      launcher, terminal_app, launching_app, billing, api_host, start_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      launcher, terminal_app, launching_app, billing, api_host, start_id,
+      project_id, project_name, project_thread_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(session_id) DO UPDATE SET
       state = excluded.state,
       last_event_at = excluded.last_event_at,
@@ -136,7 +145,10 @@ export const createActivityStore = (database: DatabaseSync): ActivityStore => {
       launching_app = COALESCE(excluded.launching_app, agent_sessions.launching_app),
       billing = COALESCE(excluded.billing, agent_sessions.billing),
       api_host = COALESCE(excluded.api_host, agent_sessions.api_host),
-      start_id = COALESCE(excluded.start_id, agent_sessions.start_id)
+      start_id = COALESCE(excluded.start_id, agent_sessions.start_id),
+      project_id = COALESCE(excluded.project_id, agent_sessions.project_id),
+      project_name = COALESCE(excluded.project_name, agent_sessions.project_name),
+      project_thread_id = COALESCE(excluded.project_thread_id, agent_sessions.project_thread_id)
   `)
   const insertEvent = database.prepare('INSERT INTO agent_session_events (session_id, state, occurred_at) VALUES (?, ?, ?)')
   const readSeries = database.prepare('SELECT tokens FROM token_usage_series WHERE series_key = ?')
@@ -188,6 +200,9 @@ export const createActivityStore = (database: DatabaseSync): ActivityStore => {
         event.origin.billing,
         event.origin.apiHost,
         event.origin.startId,
+        event.project?.projectId ?? null,
+        event.project?.name ?? null,
+        event.project?.threadId ?? null,
       )
       insertEvent.run(event.sessionId, event.state, event.occurredAt)
     },

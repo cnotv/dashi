@@ -1,5 +1,6 @@
 import type { AgentSessionSummary, CiRun, LineTotals, ProcessesReport, PullRequestChange, RepositoryReference } from '@dashi/contracts'
 import {
+  addCosts,
   ciRunStateColors,
   ciRunStateLabels,
   providerLabels,
@@ -120,10 +121,7 @@ export const processTotalsOf = (rows: ProcessRow[]): ProcessTotals =>
         totals.finishedCiRunCount + ([ciRunStateLabels.failure, ciRunStateLabels.success].includes(row.statusLabel) ? 1 : 0),
       errorCount: totals.errorCount + (row.errorCount ?? 0),
       lines: addLines(totals.lines, row.lines),
-      cost: {
-        usd: totals.cost.usd + (row.cost?.usd ?? 0),
-        unpricedTokens: totals.cost.unpricedTokens + (row.cost?.unpricedTokens ?? 0),
-      },
+      cost: row.cost === null ? totals.cost : addCosts(totals.cost, row.cost),
     }),
     {
       sessionCount: 0,

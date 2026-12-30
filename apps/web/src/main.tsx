@@ -12,6 +12,7 @@ import { CredentialsView } from '@/views/CredentialsView'
 import { IssuesBoardView } from '@/views/IssuesBoardView'
 import { PairView } from '@/views/PairView'
 import { ProcessesView } from '@/views/ProcessesView'
+import { ProjectsView } from '@/views/ProjectsView'
 import { RepositoriesView } from '@/views/RepositoriesView'
 import { SessionsView } from '@/views/SessionsView'
 import { UsageView } from '@/views/UsageView'
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/sessions" replace /> },
       { path: 'sessions', element: <SessionsView />, handle: { title: 'Sessions' } },
+      { path: 'projects', element: <ProjectsView />, handle: { title: 'Projects' } },
       { path: 'processes', element: <ProcessesView />, handle: { title: 'Processes' } },
       { path: 'issues', element: <IssuesBoardView />, handle: { title: 'Issues' } },
       { path: 'epics/:owner/:name/:number', element: <EpicView />, handle: { title: 'Epic' } },

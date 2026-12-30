@@ -3,6 +3,7 @@ import type {
   AgentError,
   AgentProvider,
   AgentSessionState,
+  ClaudeProject,
   RepositoryReference,
   SessionStart,
 } from '@dashi/contracts'
@@ -57,7 +58,16 @@ export interface AgentEvent {
   title: string | null
   folder: string | null
   origin: SessionOrigin
+  project: ClaudeProject | null
   occurredAt: string
+}
+
+// What a prompt from a Claude project says besides its envelope.
+export interface ProjectPrompt {
+  project: ClaudeProject
+  threadTitle: string | null
+  // What the person wrote, or null for a prompt that carries only Claude's own events.
+  personMessage: string | null
 }
 
 // One data point of a counter, before it is known what it counts.
@@ -113,6 +123,7 @@ export interface StoredSession {
   title: string | null
   folder: string | null
   origin: SessionOrigin
+  project: ClaudeProject | null
   state: AgentSessionState
   startedAt: string
   lastEventAt: string

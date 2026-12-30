@@ -4,6 +4,7 @@ import type {
   LineTotals,
   CostTotals,
   AgentSessionState,
+  AgentSessionSummary,
   StartAgent,
   ChatDelivery,
   ChatMessage,
@@ -232,6 +233,18 @@ export interface DashboardApi {
   readRoutineSettings: (repository: RepositoryReference) => Promise<RoutineSettings>
   saveRoutineSettings: (repository: RepositoryReference, routineId: string, token: string) => Promise<void>
   deleteRoutineSettings: (repository: RepositoryReference) => Promise<void>
+}
+
+// A Claude project with the sessions that reported from it in the window.
+export interface ClaudeProjectGroup {
+  projectId: string
+  name: string
+  sessions: AgentSessionSummary[]
+  lastEventAt: string
+  ongoingCount: number
+  waitingCount: number
+  totalTokens: number
+  cost: CostTotals
 }
 
 export type ProcessKind = 'agent' | 'ci'

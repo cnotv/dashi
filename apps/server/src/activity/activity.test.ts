@@ -102,6 +102,7 @@ describe('agentEventFrom', () => {
       title: null,
       folder: null,
       origin: emptyOrigin,
+      project: null,
       occurredAt: at(0),
     })
   })
@@ -285,7 +286,7 @@ describe('activity store', () => {
 
   it('keeps the last known repository when a later event has none', () => {
     const store = createActivityStore(new DatabaseSync(':memory:'))
-    const base = { sessionId: 's1', provider: 'claude' as const, origin: emptyOrigin, occurredAt: at(0) }
+    const base = { sessionId: 's1', provider: 'claude' as const, origin: emptyOrigin, project: null, occurredAt: at(0) }
     store.recordEvent({ ...base, state: 'working', repository: { owner: 'cnotv', name: 'x' }, branch: 'feat/1-a', title: null, folder: 'x' })
     store.recordEvent({ ...base, state: 'idle', repository: null, branch: null, title: null, folder: null, occurredAt: at(3) })
     expect(store.readSessions()).toEqual([
@@ -295,7 +296,7 @@ describe('activity store', () => {
 
   it('keeps the first title a session gets', () => {
     const store = createActivityStore(new DatabaseSync(':memory:'))
-    const base = { sessionId: 's1', provider: 'claude' as const, repository: null, branch: null, folder: null, origin: emptyOrigin }
+    const base = { sessionId: 's1', provider: 'claude' as const, repository: null, branch: null, folder: null, origin: emptyOrigin, project: null }
     store.recordEvent({ ...base, state: 'working', title: 'Fix the marbles', occurredAt: at(0) })
     store.recordEvent({ ...base, state: 'working', title: 'yes, go on', occurredAt: at(2) })
     expect(store.readSessions()[0]?.title).toBe('Fix the marbles')
@@ -306,13 +307,13 @@ describe('activity store', () => {
     database.exec(`CREATE TABLE agent_sessions (session_id TEXT PRIMARY KEY, provider TEXT NOT NULL, repository_owner TEXT,
       repository_name TEXT, branch TEXT, state TEXT NOT NULL, started_at TEXT NOT NULL, last_event_at TEXT NOT NULL)`)
     const store = createActivityStore(database)
-    store.recordEvent({ sessionId: 's1', provider: 'claude', repository: null, branch: null, title: 'Old database', folder: 'dashi', origin: emptyOrigin, state: 'idle', occurredAt: at(0) })
+    store.recordEvent({ sessionId: 's1', provider: 'claude', repository: null, branch: null, title: 'Old database', folder: 'dashi', origin: emptyOrigin, project: null, state: 'idle', occurredAt: at(0) })
     expect(store.readSessions()[0]).toMatchObject({ title: 'Old database', folder: 'dashi', origin: emptyOrigin })
   })
 
   it('keeps the first launch and billing a session reports, so a later event without them changes nothing', () => {
     const store = createActivityStore(new DatabaseSync(':memory:'))
-    const base = { sessionId: 's1', provider: 'claude' as const, repository: null, branch: null, title: null, folder: null, state: 'working' as const }
+    const base = { sessionId: 's1', provider: 'claude' as const, repository: null, branch: null, title: null, folder: null, project: null, state: 'working' as const }
     const reported: SessionOrigin = { ...emptyOrigin, launcher: 'sdk-ts', launchingApp: 'CodePilot', billing: 'api-key' }
     store.recordEvent({ ...base, origin: reported, occurredAt: at(0) })
     store.recordEvent({ ...base, origin: emptyOrigin, occurredAt: at(2) })
@@ -345,6 +346,7 @@ describe('usage by source', () => {
     startedAt: at(0),
     lastEventAt: at(10),
     origin: { ...emptyOrigin, ...origin },
+    project: null,
     ...overrides,
   })
   const sample = (sessionId: string, tokens: number, overrides: Partial<StoredTokenSample> = {}): StoredTokenSample => ({
@@ -544,6 +546,7 @@ describe('timeline and states', () => {
       title: null,
       folder: null,
       origin: emptyOrigin,
+      project: null,
       state: 'working',
       startedAt: at(0),
       lastEventAt: at(0),
@@ -575,6 +578,35 @@ describe('ingest and read routes', () => {
     expect((await app.request(jsonRequest('POST', '/api/events', event))).status).toBe(401)
     expect((await app.request(jsonRequest('POST', '/api/events', event, { authorization: 'Bearer adt_wrong' }))).status).toBe(401)
     expect((await app.request(jsonRequest('POST', '/api/telemetry/v1/metrics', tokenMetrics('s1', []), {}))).status).toBe(401)
+  })
+
+  it("ties a Claude project's thread to its project from its prompts, and keeps it when a later event names less", async () => {
+    const { app, token } = setUp()
+    const report = (payload: Record<string, unknown>) =>
+      app.request(jsonRequest('POST', '/api/events', { session_id: 's1', ...payload }, hookHeaders(token)))
+    const wakeOf = (projectName: string, message: string): string =>
+      `<wake reason="mention">\n<project id="chan_01Demo"${projectName}>\n<thread ts="cmsg_01Thread">\n${message}\n</thread>\n</project>\n</wake>`
+    const firstPrompt = `Thread title: "Retry webhooks"\n${wakeOf(' name="Webhooks"', '<message trigger="true" from="human">please retry them</message>')}`
+    await report({ hook_event_name: 'UserPromptSubmit', prompt: firstPrompt })
+    await report({ hook_event_name: 'UserPromptSubmit', prompt: wakeOf('', '<message trigger="true" from="system">Checks passed</message>') })
+    await report({ hook_event_name: 'Stop' })
+    await app.request(
+      jsonRequest('POST', '/api/telemetry/v1/metrics', tokenMetrics('s1', [{ type: 'input', value: 900 }], 1, { 'ccr.session.id': 'cse_01Cloud' }), {
+        authorization: `Bearer ${token}`,
+      }),
+    )
+
+    expect(await (await app.request(getRequest('/api/sessions'))).json()).toMatchObject({
+      sessions: [
+        {
+          title: 'Retry webhooks',
+          state: 'idle',
+          triggeredBy: 'Claude project (Webhooks)',
+          project: { projectId: 'chan_01Demo', name: 'Webhooks', threadId: 'cmsg_01Thread' },
+        },
+      ],
+    })
+    expect(await (await app.request(getRequest('/api/usage'))).json()).toMatchObject({ byTrigger: [{ label: 'Claude project (Webhooks)' }] })
   })
 
   it('records events and usage and reports them per session, repository and branch', async () => {

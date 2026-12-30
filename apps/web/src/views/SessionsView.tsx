@@ -1,4 +1,4 @@
-import { Callout, Flex, Grid, SegmentedControl } from '@radix-ui/themes'
+import { Callout, Flex, Grid } from '@radix-ui/themes'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { AgentSessionState, SessionStart } from '@dashi/contracts'
@@ -9,19 +9,13 @@ import { SessionChatDrawer } from '@/components/sessions/SessionChatDrawer'
 import { SessionStartsList } from '@/components/sessions/SessionStartsList'
 import { StartDetailsDrawer } from '@/components/sessions/StartDetailsDrawer'
 import { SessionsTable } from '@/components/sessions/SessionsTable'
+import { WindowPicker } from '@/components/sessions/WindowPicker'
 import { useSessionsOverview } from '@/hooks/useActivity'
 import { useSessionStarts } from '@/hooks/useSessionStarts'
 import { formatCompactCount } from '@/lib/presentation'
 import { chatSubjectOfSession, chatSubjectOfStart } from '@/lib/session-chat'
+import { windowHoursFrom } from '@/lib/time-window'
 import type { ChatSubject } from '@/lib/types'
-
-const windowChoices = [
-  { value: '6', label: '6 hours' },
-  { value: '24', label: '24 hours' },
-  { value: '168', label: '7 days' },
-]
-
-const windowHoursFrom = (value: string | null): number => Number(windowChoices.find((choice) => choice.value === value)?.value ?? 24)
 
 /** The Sessions page: the starts from the board, counts by state, the timeline of running sessions, the sessions table and a session's chat. */
 export const SessionsView = () => {
@@ -39,17 +33,7 @@ export const SessionsView = () => {
   return (
     <Flex direction="column" gap="5">
       <Flex gap="3" align="center" wrap="wrap">
-        <SegmentedControl.Root
-          value={String(windowHours)}
-          onValueChange={(nextHours) => setSearchParams({ hours: nextHours }, { replace: true })}
-          aria-label="Time window"
-        >
-          {windowChoices.map((choice) => (
-            <SegmentedControl.Item key={choice.value} value={choice.value}>
-              {choice.label}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl.Root>
+        <WindowPicker windowHours={windowHours} onChange={(nextHours) => setSearchParams({ hours: nextHours }, { replace: true })} />
         <Flex ml="auto">
           <NewIssueDialog defaultRepository={null} />
         </Flex>

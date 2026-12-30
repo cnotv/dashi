@@ -224,10 +224,11 @@ on the Sessions page, show the same "triggered by" and "billed through" labels.
   1. **The Dashi board** (laptop runner or Claude cloud): the runner sets `DASHI_START_ID` on the
      sessions it starts. Older runners are recognised by the start's worktree folder; routines by
      their cloud session.
-  2. **An app such as CodePilot:** the app that launched Claude Code.
-  3. **An editor** (VS Code, Cursor, Zed).
-  4. **The Agent SDK.**
-  5. **A terminal** (iTerm, Terminal, Warp, Ghostty and others).
+  2. **A Claude project**, by name.
+  3. **An app such as CodePilot:** the app that launched Claude Code.
+  4. **An editor** (VS Code, Cursor, Zed).
+  5. **The Agent SDK.**
+  6. **A terminal** (iTerm, Terminal, Warp, Ghostty and others).
 - **Billed through:**
   - A Claude login, with its email when the metrics carry one (a subscription or a Console
     account).
@@ -345,6 +346,32 @@ no API to read one, and claude.ai refuses to be shown in a frame:
   [`claude -p --cloud <session>`](https://code.claude.com/docs/en/claude-code-on-the-web#send-follow-ups-from-the-cli)
   and the message on standard input, so the runner's `claude` must be logged in to the same
   claude.ai account. The session takes it as its next message, as if typed in the Claude app.
+
+## Projects
+
+**Projects** lists each [Claude project](https://code.claude.com/docs/en/claude-projects) whose threads
+report to Dashi: every thread with its state, issue, branch, last activity, tokens and cost, and links
+that open the project or the thread in Claude. Usage counts each project under Triggered by.
+
+Claude has no API that lists projects or threads, so Dashi knows only what a thread's own hooks report:
+
+- A project shows up once one of its threads reports, and stays while one was active in the window, at
+  most 7 days. A thread that Claude marks resolved or ready for review is not marked so here.
+- The project and thread come from the envelope Claude puts around each message (`UserPromptSubmit`).
+  Its format is undocumented: if Claude changes it, threads go back to being plain cloud sessions.
+- A thread is named by its title when it first reports; renaming it in Claude does not rename it here.
+- A thread's chat shows what you wrote and Claude's final replies, without the envelope or the events
+  that wake a thread.
+
+To connect a project, follow the steps the page shows while no project reports. Threads run in Claude's
+cloud, so Dashi needs an address the internet can reach (see [Deploy to the cloud](#deploy-to-the-cloud)):
+
+1. On [claude.ai/customize/plugins](https://claude.ai/customize/plugins), add the marketplace
+   `cnotv/agent-base` and install its `workflow` plugin. Cloud threads load the plugins of your account
+   and ignore the ones in a repository's `.claude/settings.json`.
+2. Create an ingest token under **Credentials, Connect Claude Code**.
+3. In the project's cloud environment, allow Dashi's host and add the variables the page lists.
+4. Start a new thread.
 
 ## Processes
 

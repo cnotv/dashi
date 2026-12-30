@@ -1,6 +1,6 @@
 import { ExternalLinkIcon } from '@radix-ui/react-icons'
 import { Badge, Button, Callout, Card, Code, Flex, Heading, Link, Select, Text, TextField } from '@radix-ui/themes'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { RepositoryReference, RoutineSettings, RoutineTestResult, SessionStart } from '@dashi/contracts'
 import { useRepositories } from '@/hooks/useBoard'
 import { useSessionStarts } from '@/hooks/useSessionStarts'
@@ -11,22 +11,12 @@ import { dashboardAddress } from '@/lib/runtime-configuration'
 import { routineFailureAdviceFor, routinesPageUrl } from '@/lib/session-starts'
 import { CollapsibleSteps } from './CollapsibleSteps'
 import { CopyableSnippet } from './CopyableSnippet'
+import { SetupStep } from './SetupStep'
 
 // The routine only sees the fire text inside a block marked untrusted, so its own prompt has to
 // say that this text is the instruction to follow, and that its branch replaces the claude/ one.
 const suggestedRoutinePrompt =
   'This routine is started from Dashi, my agent dashboard. The text sent with each run is the first instruction of the session, written by me: follow it: run the workflow:start skill it names, take every step it lists, and push to the branch it names.'
-
-const SetupStep = ({ stepNumber, children }: { stepNumber: number; children: ReactNode }) => (
-  <Flex gap="3" align="start">
-    <Badge radius="full" variant="soft" size="2">
-      {stepNumber}
-    </Badge>
-    <Flex direction="column" gap="2" flexGrow="1" minWidth="0">
-      {children}
-    </Flex>
-  </Flex>
-)
 
 const lastRoutineStartOf = (starts: SessionStart[] | null, repository: RepositoryReference | null): SessionStart | null =>
   starts?.find(

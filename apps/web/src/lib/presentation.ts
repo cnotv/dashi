@@ -298,6 +298,17 @@ export const gitHubIssueUrl = (repository: RepositoryReference, issueNumber: num
 export const gitHubPullRequestUrl = (repository: RepositoryReference, pullRequestNumber: number): string =>
   `https://github.com/${repository.owner}/${repository.name}/pull/${pullRequestNumber}`
 
+/**
+ * Adds two costs up, keeping the tokens that had no price apart.
+ * @param first One cost.
+ * @param second The other.
+ * @returns Their sum.
+ */
+export const addCosts = (first: CostTotals, second: CostTotals): CostTotals => ({
+  usd: first.usd + second.usd,
+  unpricedTokens: first.unpricedTokens + second.unpricedTokens,
+})
+
 const dollarFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
 /**

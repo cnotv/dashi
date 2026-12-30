@@ -3,16 +3,13 @@ import { useSearchParams } from 'react-router'
 import { StatTile } from '@/components/charts/StatTile'
 import { AgentErrorsTable } from '@/components/processes/AgentErrorsTable'
 import { ProcessesTable } from '@/components/processes/ProcessesTable'
+import { WindowPicker } from '@/components/sessions/WindowPicker'
 import { useProcesses } from '@/hooks/useActivity'
 import { formatCost, formatFullCount, formatLines, formatPercent, repositoryKey } from '@/lib/presentation'
 import { filterProcessRows, processRowsFrom, processTotalsOf } from '@/lib/processes'
+import { windowHoursFrom } from '@/lib/time-window'
 import type { ProcessFilters } from '@/lib/types'
 
-const windowChoices = [
-  { value: '6', label: '6 hours' },
-  { value: '24', label: '24 hours' },
-  { value: '168', label: '7 days' },
-]
 const kindChoices: { value: ProcessFilters['kind']; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'agent', label: 'Agents' },
@@ -23,7 +20,7 @@ const allRepositoriesKey = 'all'
 /** The Processes page: agent sessions and CI runs together, with totals, filters kept in the address, and the errors behind them. */
 export const ProcessesView = () => {
   const [searchParams, setSearchParams] = useSearchParams()
-  const windowHours = Number(windowChoices.find((choice) => choice.value === searchParams.get('hours'))?.value ?? 24)
+  const windowHours = windowHoursFrom(searchParams.get('hours'))
   const filters: ProcessFilters = {
     kind: kindChoices.find((choice) => choice.value === searchParams.get('kind'))?.value ?? 'all',
     repositoryKey: searchParams.get('repository'),
@@ -53,13 +50,7 @@ export const ProcessesView = () => {
   return (
     <Flex direction="column" gap="5">
       <Flex gap="3" align="center" wrap="wrap">
-        <SegmentedControl.Root value={String(windowHours)} onValueChange={(hours) => setParameter('hours', hours)} aria-label="Time window">
-          {windowChoices.map((choice) => (
-            <SegmentedControl.Item key={choice.value} value={choice.value}>
-              {choice.label}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl.Root>
+        <WindowPicker windowHours={windowHours} onChange={(hours) => setParameter('hours', hours)} />
         <SegmentedControl.Root
           value={filters.kind}
           onValueChange={(kind) => setParameter('kind', kind === 'all' ? null : kind)}

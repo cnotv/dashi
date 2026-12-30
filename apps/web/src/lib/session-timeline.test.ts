@@ -23,6 +23,7 @@ const sessionWith = (overrides: Partial<AgentSessionSummary>): AgentSessionSumma
   subagents: [],
   triggeredBy: 'Not reported',
   billedThrough: 'Not reported',
+  project: null,
   ...overrides,
 })
 

@@ -84,7 +84,7 @@ const appNameOf = (launchingApp: string): string => {
 const knownName = (names: Record<string, string>, value: string | null): string | null => (value === null ? null : (names[value] ?? null))
 
 /**
- * Builds the function that says what triggered a session: the Dashi board, an app such as
+ * Builds the function that says what triggered a session: the Dashi board, a Claude project, an app such as
  * CodePilot, an editor, the Agent SDK or a terminal, from what the hook reported, falling back to
  * Claude Code's metric attributes.
  * @param starts The board's starts in the period.
@@ -105,6 +105,8 @@ export const triggerLabelerFor = (starts: UsageStart[]) => {
     }
     const folder = session?.folder ?? null
     if (folder !== null && laptopFolders.has(folder)) return 'Dashi board (laptop runner)'
+    const project = session?.project ?? null
+    if (project !== null) return project.name === null ? 'Claude project' : `Claude project (${project.name})`
     if (launchHint?.startsWith('cloud:')) return boardCloudIds.has(cloudIdOf(launchHint)) ? 'Dashi board (Claude cloud)' : 'Claude cloud'
     return null
   }

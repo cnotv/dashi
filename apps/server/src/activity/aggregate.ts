@@ -139,6 +139,7 @@ export const buildSessionsOverview = (
         subagents: namesByTokens(samplesBySession.get(session.sessionId) ?? [], (sample) => sample.subagent),
         triggeredBy: triggerOf(session, samplesBySession.get(session.sessionId)?.[0]?.launchHint ?? null),
         billedThrough: billingLabelOf(session, samplesBySession.get(session.sessionId)?.[0]),
+        project: session.project,
       }),
     )
     .sort((first, second) => stateOrder[first.state] - stateOrder[second.state] || (first.lastEventAt < second.lastEventAt ? 1 : -1))

@@ -7,6 +7,7 @@ import type {
   SessionStart,
   AgentSessionState,
   AgentSessionSummary,
+  ClaudeProject,
   CostTotals,
   MachineTokenSummary,
   SessionTimelineSegment,
@@ -74,6 +75,7 @@ interface SampleSession {
   tokens: TokenTotals
   triggeredBy: string
   billedThrough: string
+  project?: ClaudeProject
 }
 
 const sampleSessions: SampleSession[] = [
@@ -161,6 +163,45 @@ const sampleSessions: SampleSession[] = [
     triggeredBy: 'Dashi board (laptop runner)',
     billedThrough: 'Not reported',
   },
+  {
+    sessionId: '21f0a6d4-demo-project-exports',
+    repositoryIndex: 0,
+    branch: 'feat/18-export-to-csv',
+    title: 'Export the report to CSV',
+    folder: 'example',
+    issueNumber: 18,
+    changes: [[210, 'idle'], [208, 'working'], [130, 'idle'], [52, 'working']],
+    tokens: tokensOf(31_500, 88_200, 2_410_000, 140_600),
+    triggeredBy: 'Claude project (Example app)',
+    billedThrough: 'Claude login · me@example.com',
+    project: { projectId: 'chan_demoExampleApp', name: 'Example app', threadId: 'cmsg_demoExport' },
+  },
+  {
+    sessionId: '84bd19ce-demo-project-dates',
+    repositoryIndex: 0,
+    branch: 'fix/21-dates-in-utc',
+    title: 'Fix dates shown a day early',
+    folder: 'example',
+    issueNumber: 21,
+    changes: [[1_300, 'idle'], [1_296, 'working'], [1_220, 'waiting']],
+    tokens: tokensOf(12_700, 39_400, 870_000, 61_300),
+    triggeredBy: 'Claude project (Example app)',
+    billedThrough: 'Claude login · me@example.com',
+    project: { projectId: 'chan_demoExampleApp', name: 'Example app', threadId: 'cmsg_demoDates' },
+  },
+  {
+    sessionId: 'f35e7c02-demo-project-lint',
+    repositoryIndex: 1,
+    branch: 'chore/40-one-lint-config',
+    title: 'Move every service to one lint config',
+    folder: 'example-api',
+    issueNumber: 40,
+    changes: [[4_400, 'idle'], [4_395, 'working'], [4_310, 'idle'], [4_300, 'ended']],
+    tokens: tokensOf(8_300, 22_100, 511_000, 37_800),
+    triggeredBy: 'Claude project (Shared tooling)',
+    billedThrough: 'Claude login · me@example.com',
+    project: { projectId: 'chan_demoSharedTooling', name: 'Shared tooling', threadId: 'cmsg_demoLint' },
+  },
 ]
 
 const providerOfSample = (sample: SampleSession): AgentProvider => {
@@ -215,6 +256,7 @@ const summaryOf = (sample: SampleSession, now: number): AgentSessionSummary => {
     subagents: sample.sessionId.includes('working') ? ['Explore'] : [],
     triggeredBy: sample.triggeredBy,
     billedThrough: sample.billedThrough,
+    project: sample.project ?? null,
   }
 }
 

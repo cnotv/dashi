@@ -1,5 +1,5 @@
 import { ChatBubbleIcon } from '@radix-ui/react-icons'
-import { Badge, Card, Flex, IconButton, Link, Text, Tooltip } from '@radix-ui/themes'
+import { Card, Flex, IconButton, Link, Text, Tooltip } from '@radix-ui/themes'
 import { createColumnHelper } from '@tanstack/react-table'
 import type { AgentSessionSummary, SessionsOverview } from '@dashi/contracts'
 import { Link as RouterLink } from 'react-router'
@@ -7,18 +7,10 @@ import { SourceTags } from '@/components/charts/SourceTags'
 import { ChartLegend } from '@/components/charts/ChartLegend'
 import { SortableTable } from '@/components/tables/SortableTable'
 import type { sortableTableFeatures } from '@/components/tables/sortable-table-features'
-import {
-  formatCompactCount,
-  formatCost,
-  formatFullCount,
-  formatTimeAgo,
-  gitHubIssueUrl,
-  providerLabels,
-  sessionStateColors,
-  sessionStateLabels,
-} from '@/lib/presentation'
+import { providerLabels } from '@/lib/presentation'
 import { canChatWithSession } from '@/lib/session-chat'
-import { layoutSessionTimeline, sessionDetail, sessionLabel, sessionOriginLine, sessionStateOrder } from '@/lib/session-timeline'
+import { layoutSessionTimeline, sessionDetail, sessionLabel, sessionOriginLine } from '@/lib/session-timeline'
+import { activityColumns, stateAndIssueColumns } from './session-columns'
 import { formatTickTime, SessionTimelineAxis, SessionTimelineTrack, timelineLegendEntries } from './SessionTimeline'
 
 const columnHelper = createColumnHelper<typeof sortableTableFeatures, AgentSessionSummary>()
@@ -62,58 +54,9 @@ const sessionColumns = (now: number, onOpenChat: (session: AgentSessionSummary) 
         </>
       ),
     }),
-    columnHelper.accessor((session) => sessionStateOrder[session.state], {
-      id: 'state',
-      header: 'State',
-      sortFn: 'basic',
-      cell: ({ row }) => (
-        <Badge color={sessionStateColors[row.original.state]} variant="soft" radius="full">
-          {sessionStateLabels[row.original.state]}
-        </Badge>
-      ),
-    }),
-    columnHelper.accessor((session) => session.issueNumber ?? 0, {
-      id: 'issue',
-      header: 'Issue',
-      sortFn: 'basic',
-      cell: ({ row }) =>
-        row.original.repository && row.original.issueNumber !== null ? (
-          <Link href={gitHubIssueUrl(row.original.repository, row.original.issueNumber)} target="_blank" rel="noopener noreferrer">
-            #{row.original.issueNumber}
-          </Link>
-        ) : (
-          <Text color="gray">None</Text>
-        ),
-    }),
+    ...stateAndIssueColumns,
     columnHelper.accessor((session) => providerLabels[session.provider], { id: 'agent', header: 'Agent', sortFn: 'alphanumeric' }),
-    columnHelper.accessor('lastEventAt', {
-      header: 'Last activity',
-      sortFn: 'alphanumeric',
-      cell: ({ getValue }) => <Text color="gray">{formatTimeAgo(getValue(), now)}</Text>,
-    }),
-    columnHelper.accessor((session) => session.tokens.total, {
-      id: 'tokens',
-      header: 'Tokens',
-      sortFn: 'basic',
-      cell: ({ row, getValue }) =>
-        row.original.provider === 'codex' ? (
-          <Text color="gray" title="Codex sends no token metrics">
-            n/a
-          </Text>
-        ) : (
-          <span title={`${formatFullCount(getValue())} tokens`}>{formatCompactCount(getValue())}</span>
-        ),
-    }),
-    columnHelper.accessor((session) => session.cost.usd, {
-      id: 'cost',
-      header: 'Cost',
-      sortFn: 'basic',
-      cell: ({ row }) => (
-        <span title={row.original.cost.unpricedTokens > 0 ? `${formatFullCount(row.original.cost.unpricedTokens)} tokens have no price` : undefined}>
-          {formatCost(row.original.cost)}
-        </span>
-      ),
-    }),
+    ...activityColumns(now),
   ])
 
 interface SessionsTableProps {

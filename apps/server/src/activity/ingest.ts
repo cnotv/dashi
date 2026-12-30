@@ -8,6 +8,7 @@ import type {
   OtlpKeyValue,
   OtlpLogsRequest,
   OtlpMetricsRequest,
+  ProjectPrompt,
   SessionOrigin,
   TextRedactor,
   TokenType,
@@ -15,6 +16,7 @@ import type {
 } from './types.ts'
 import type { CloudHookMessage } from '../session-chat/types.ts'
 import { sessionBillingOf } from './origin.ts'
+import { projectPromptOf } from './project-prompt.ts'
 
 // Claude Code's own counter, and the one Dashi's OpenCode reporter sends.
 const tokenUsageMetricNames = ['claude_code.token.usage', 'dashi.token.usage']
@@ -78,9 +80,10 @@ const stateFor = (provider: AgentProvider, payload: HookPayload): AgentSessionSt
 // is kept, never the rest of it.
 const titleCharacters = 80
 
-const titleFrom = (provider: AgentProvider, payload: HookPayload): string | null => {
+const titleFrom = (provider: AgentProvider, payload: HookPayload, projectPrompt: ProjectPrompt | null): string | null => {
   const prompt = provider === 'codex' ? payload['input-messages']?.[0] : payload.prompt
-  const firstLine = prompt
+  const titleSource = projectPrompt === null ? prompt : (projectPrompt.threadTitle ?? projectPrompt.personMessage)
+  const firstLine = titleSource
     ?.split('\n')
     .map((line) => line.trim())
     .find((line) => line !== '')
@@ -131,27 +134,33 @@ export const agentEventFrom = (payload: HookPayload, headers: HookHeaders, occur
   const sessionId = provider === 'codex' ? payload['thread-id'] : payload.session_id
   const state = stateFor(provider, payload)
   if (sessionId === undefined || state === null) return null
+  const projectPrompt = provider === 'claude' ? projectPromptOf(payload.prompt) : null
   return {
     sessionId,
     provider,
     state,
     repository: repositoryFromRemote(headers.remote),
     branch: emptyToNull(headers.branch),
-    title: titleFrom(provider, payload),
+    title: titleFrom(provider, payload, projectPrompt),
     folder: folderFrom(payload.cwd ?? headers.cwd),
     origin: originFrom(headers),
+    project: projectPrompt?.project ?? null,
     occurredAt,
   }
 }
 
 /**
  * Picks the line of conversation a Claude Code hook carries: the prompt it was given, or the
- * final reply of the turn that just ended.
+ * final reply of the turn that just ended. Of a Claude project's prompt only the person's own words count.
  * @param payload The hook's JSON body.
  * @returns The message, or null for a hook that carries neither.
  */
 export const hookChatMessageOf = (payload: HookPayload): CloudHookMessage | null => {
-  if (payload.hook_event_name === 'UserPromptSubmit' && payload.prompt !== undefined) return { role: 'user', text: payload.prompt }
+  if (payload.hook_event_name === 'UserPromptSubmit' && payload.prompt !== undefined) {
+    const projectPrompt = projectPromptOf(payload.prompt)
+    const text = projectPrompt === null ? payload.prompt : projectPrompt.personMessage
+    return text === null ? null : { role: 'user', text }
+  }
   if (payload.hook_event_name === 'Stop' && payload.last_assistant_message !== undefined) {
     return { role: 'assistant', text: payload.last_assistant_message }
   }
