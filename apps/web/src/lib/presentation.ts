@@ -273,11 +273,13 @@ export const formatDuration = (milliseconds: number): string => {
  * Writes how long ago something happened.
  * @param isoTime When it happened.
  * @param now The current time in milliseconds.
- * @returns The elapsed time, or just now inside the last minute.
+ * @returns The elapsed time, just now inside the last minute, and whole days from the second day on.
  */
 export const formatTimeAgo = (isoTime: string, now: number): string => {
   const elapsed = now - Date.parse(isoTime)
-  return elapsed < minuteMilliseconds ? 'just now' : `${formatDuration(elapsed)} ago`
+  const days = Math.floor(elapsed / (24 * 60 * minuteMilliseconds))
+  if (elapsed < minuteMilliseconds) return 'just now'
+  return days >= 2 ? `${days} days ago` : `${formatDuration(elapsed)} ago`
 }
 
 /**

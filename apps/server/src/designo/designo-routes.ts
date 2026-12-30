@@ -61,7 +61,7 @@ export const createDesignoRoutes = ({ connectionStore, vault, fetchDesigno, publ
     if (!vault.readState().unlocked) return context.json<DesignsOverview>({ state: 'vault-locked', address })
     const answer = await designReader.listDesigns()
     return context.json<DesignsOverview>(
-      answer.state === 'signed-out' ? { state: 'signed-out', address } : { state: 'connected', address, designs: answer.value },
+      answer.state === 'signed-out' ? { state: 'signed-out', address } : { state: 'connected', address, designs: answer.value, readAt: new Date(now()).toISOString() },
     )
   })
 

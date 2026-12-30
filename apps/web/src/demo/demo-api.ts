@@ -30,6 +30,7 @@ import {
   sampleUsageReport,
 } from './sample-activity'
 import { applyDemoPullRequestOutcomes, applyDemoTicketAgents, demoMediaUrls, demoProposedAgentLine, sampleBoardColumns, samplePullRequestFiles } from './sample-board'
+import { demoDesignoAddress, sampleDesignDetails, sampleDesignPictureUrl, sampleDesignSummaries } from './sample-designs'
 import { demoUser, sampleOpenRouterModels, sampleRepositories, sampleRepositoryChoices, sampleSecrets } from './sample-data'
 
 // The same limits the server answers with, so the dialog behaves as it would against one.
@@ -58,6 +59,7 @@ const demoNetlifySite = (repository: RepositoryReference): NetlifyStatus => {
  */
 export const createDemoApi = (): DashboardApi => {
   const demoVaultState: VaultState = { mode: 'environment', initialised: true, unlocked: true }
+  const demoStartedAt = Date.now()
   const demoSessionState: SessionState = { signInRequired: false, signInAvailable: false, user: demoUser }
   const demoMemory: {
     secrets: SecretSummary[]
@@ -71,6 +73,7 @@ export const createDemoApi = (): DashboardApi => {
     ticketAgents: Map<number, TicketAgent>
     workflowSkillsPullRequests: Map<string, WorkflowSkillsPullRequest>
     repositoryChoices: RepositoryChoice[]
+    isDesignoConnected: boolean
   } = {
     secrets: sampleSecrets.map((secret) => ({ ...secret })),
     machineTokens: { ingest: sampleIngestTokens.map((token) => ({ ...token })), runner: sampleRunnerTokens.map((token) => ({ ...token })) },
@@ -83,6 +86,7 @@ export const createDemoApi = (): DashboardApi => {
     ticketAgents: new Map(),
     workflowSkillsPullRequests: new Map(),
     repositoryChoices: sampleRepositoryChoices,
+    isDesignoConnected: true,
   }
   const chatMessagesOf = (chatKey: string, isCloud: boolean): ChatMessage[] =>
     demoMemory.chatMessages.get(chatKey) ?? (isCloud ? sampleCloudChatMessages : sampleChatMessages)
@@ -146,6 +150,22 @@ export const createDemoApi = (): DashboardApi => {
       demoMemory.repositoryChoices = isListed
         ? demoMemory.repositoryChoices.map((choice) => (repositoryKey(choice) === repositoryKey(repository) ? { ...choice, isMonitored } : choice))
         : [...demoMemory.repositoryChoices, { ...repository, isMonitored }]
+    },
+    readDesigns: async () =>
+      demoMemory.isDesignoConnected
+        ? { state: 'connected', address: demoDesignoAddress, designs: sampleDesignSummaries(demoStartedAt), readAt: new Date().toISOString() }
+        : { state: 'disconnected' },
+    readDesignDetails: async (fileId) => {
+      const details = sampleDesignDetails(fileId, demoStartedAt)
+      if (details === null) throw new Error('Unknown design')
+      return details
+    },
+    designPictureUrl: ({ design, pageId }) => sampleDesignPictureUrl(design.fileId, pageId),
+    // Reloads the page, which starts the demo again with Designo connected.
+    connectDesigno: async () => ({ authorizeUrl: '/designs' }),
+    disconnectDesigno: async () => {
+      demoMemory.isDesignoConnected = false
+      return { isRevoked: true }
     },
     readProcesses: async (hours) => sampleProcessesReport(hours, Date.now()),
     readBoard: async (repository) => ({

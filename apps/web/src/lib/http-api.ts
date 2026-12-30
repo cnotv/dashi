@@ -35,6 +35,7 @@ export const createHttpApi = (apiBaseUrl: string): DashboardApi => {
     `/api/repositories/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}`
   const secretPath = (name: string): string => `/api/secrets/${encodeURIComponent(name)}`
   const secretEntryPath = (name: string, entryId: string): string => `${secretPath(name)}/entries/${encodeURIComponent(entryId)}`
+  const designPath = (fileId: string): string => `/api/designo/files/${encodeURIComponent(fileId)}`
   const chatPathOf = (target: ChatTarget): string =>
     target.kind === 'session'
       ? `/api/sessions/${encodeURIComponent(target.sessionId)}/chat`
@@ -57,6 +58,14 @@ export const createHttpApi = (apiBaseUrl: string): DashboardApi => {
     listRepositories: () => requestJson('/api/repositories'),
     readRepositorySettings: () => requestJson('/api/repository-settings'),
     setRepositoryMonitored: (repository, isMonitored) => sendJson('PUT', `${repositoryPath(repository)}/monitoring`, { isMonitored }),
+    readDesigns: () => requestJson('/api/designo'),
+    readDesignDetails: (fileId) => requestJson(designPath(fileId)),
+    designPictureUrl: ({ design, size, pageId }) => {
+      const query = new URLSearchParams({ size, saved: design.updatedAt, ...(pageId === undefined ? {} : { page: pageId }) })
+      return `${apiBaseUrl}${designPath(design.fileId)}/picture?${query.toString()}`
+    },
+    connectDesigno: (address) => sendJson('POST', '/api/designo/connection', { address }),
+    disconnectDesigno: () => sendJson('DELETE', '/api/designo/connection'),
     readProcesses: (hours) => requestJson(`/api/processes?hours=${hours}`),
     readBoard: (repository, refresh) => requestJson(`${repositoryPath(repository)}/board${refresh ? '?refresh=1' : ''}`),
     readSessions: (hours) => requestJson(`/api/sessions?hours=${hours}`),

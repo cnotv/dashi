@@ -7,6 +7,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { ToastProvider } from '@/components/layout/ToastProvider'
 import { useColorScheme } from '@/hooks/useColorScheme'
+import { DesignsView } from '@/views/DesignsView'
 import { EpicView } from '@/views/EpicView'
 import { CredentialsView } from '@/views/CredentialsView'
 import { IssuesBoardView } from '@/views/IssuesBoardView'
@@ -25,6 +26,7 @@ const router = createBrowserRouter([
       { path: 'processes', element: <ProcessesView />, handle: { title: 'Processes' } },
       { path: 'issues', element: <IssuesBoardView />, handle: { title: 'Issues' } },
       { path: 'epics/:owner/:name/:number', element: <EpicView />, handle: { title: 'Epic' } },
+      { path: 'designs', element: <DesignsView />, handle: { title: 'Designs' } },
       { path: 'usage', element: <UsageView />, handle: { title: 'Usage' } },
       { path: 'repositories', element: <RepositoriesView />, handle: { title: 'Repositories' } },
       { path: 'credentials', element: <CredentialsView />, handle: { title: 'Credentials' } },

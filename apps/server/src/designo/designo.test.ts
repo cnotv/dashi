@@ -105,6 +105,7 @@ describe('connecting Designo', () => {
         { fileId: 'file-new', name: 'Lobby', updatedAt: new Date(2000).toISOString(), openCommentCount: 1 },
         { fileId: 'file-old', name: 'Old poster', updatedAt: new Date(1000).toISOString(), openCommentCount: 0 },
       ],
+      readAt: new Date(0).toISOString(),
     })
   })
 

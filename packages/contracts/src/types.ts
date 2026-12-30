@@ -662,7 +662,7 @@ export type DesignsOverview =
   | { state: 'disconnected' }
   | { state: 'vault-locked'; address: string }
   | { state: 'signed-out'; address: string }
-  | { state: 'connected'; address: string; designs: DesignSummary[] }
+  | { state: 'connected'; address: string; designs: DesignSummary[]; readAt: string }
 
 export interface DesignPage {
   pageId: string

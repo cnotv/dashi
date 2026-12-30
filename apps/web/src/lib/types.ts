@@ -1,4 +1,9 @@
 import type {
+  DesignDetails,
+  DesignoAuthorization,
+  DesignoDisconnection,
+  DesignsOverview,
+  DesignSummary,
   RepositorySettings,
   ProcessesReport,
   LineTotals,
@@ -198,6 +203,12 @@ export interface DashboardApi {
   listRepositories: () => Promise<RepositoryReference[]>
   readRepositorySettings: () => Promise<RepositorySettings>
   setRepositoryMonitored: (repository: RepositoryReference, isMonitored: boolean) => Promise<void>
+  readDesigns: () => Promise<DesignsOverview>
+  readDesignDetails: (fileId: string) => Promise<DesignDetails>
+  designPictureUrl: (picture: DesignPictureChoice) => string
+  // Answers where the browser goes next: Designo's consent page.
+  connectDesigno: (address: string) => Promise<DesignoAuthorization>
+  disconnectDesigno: () => Promise<DesignoDisconnection>
   readProcesses: (hours: number) => Promise<ProcessesReport>
   readBoard: (repository: RepositoryReference, refresh: boolean) => Promise<Board>
   pullRequestMediaUrl: (repository: RepositoryReference, pullRequest: PullRequestSummary, kind: PreviewMediaKind) => string
@@ -232,6 +243,18 @@ export interface DashboardApi {
   readRoutineSettings: (repository: RepositoryReference) => Promise<RoutineSettings>
   saveRoutineSettings: (repository: RepositoryReference, routineId: string, token: string) => Promise<void>
   deleteRoutineSettings: (repository: RepositoryReference) => Promise<void>
+}
+
+export interface DesignFilters {
+  search: string
+  onlyCommented: boolean
+}
+
+export interface DesignPictureChoice {
+  design: DesignSummary
+  size: 'card' | 'page'
+  // The first page when left out.
+  pageId?: string
 }
 
 export type ProcessKind = 'agent' | 'ci'
@@ -352,6 +375,7 @@ export type DataSourceId =
   | 'laptop-runner'
   | 'workflow-status-hook'
   | 'dashi-machine-token'
+  | 'designo'
 
 export interface DataSource {
   label: string

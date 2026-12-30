@@ -1,4 +1,4 @@
-import { ActivityLogIcon, BarChartIcon, CubeIcon, DashboardIcon, LayersIcon, LockClosedIcon } from '@radix-ui/react-icons'
+import { ActivityLogIcon, BarChartIcon, CubeIcon, DashboardIcon, FrameIcon, LayersIcon, LockClosedIcon } from '@radix-ui/react-icons'
 import { Box, Callout, Flex, Heading, Text } from '@radix-ui/themes'
 import { useEffect } from 'react'
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router'
@@ -14,6 +14,7 @@ const navigationItems = [
   { title: 'Sessions', path: '/sessions', Icon: ActivityLogIcon },
   { title: 'Processes', path: '/processes', Icon: LayersIcon },
   { title: 'Issues', path: '/issues', Icon: DashboardIcon },
+  { title: 'Designs', path: '/designs', Icon: FrameIcon },
   { title: 'Usage', path: '/usage', Icon: BarChartIcon },
   { title: 'Repositories', path: '/repositories', Icon: CubeIcon },
   { title: 'Credentials', path: '/credentials', Icon: LockClosedIcon },
