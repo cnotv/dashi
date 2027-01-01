@@ -102,16 +102,16 @@ until `DASHI_DOMAIN` is set. What it needs:
   | `DASHI_ALLOWED_USERS`        | for example `cnotv`                                                        |
   | `DASHI_PUBLISH_ADDRESS`      | optional, defaults to `127.0.0.1`; `172.17.0.1` for a proxy in Docker      |
   | `DASHI_PUBLISH_PORT`         | optional, defaults to `4317`                                               |
-  | `DEPLOY_DIRECTORY`           | optional, defaults to `agent-dashboard` in the SSH user's home (see below) |
 
 - **Repository secrets**:
 
   | Secret                           | Value                                                        |
   | -------------------------------- | ------------------------------------------------------------ |
-  | `HETZNER_HOST`                   | the server's address                                         |
-  | `HETZNER_USERNAME`               | the SSH user, who can run `docker`                           |
-  | `HETZNER_SSH_KEY`                | a private key that user accepts                              |
-  | `HETZNER_PORT`                   | optional, defaults to 22                                     |
+  | `DEPLOY_HOST`                    | the server's address                                         |
+  | `DEPLOY_USERNAME`                | the SSH user, who can run `docker`                           |
+  | `DEPLOY_SSH_KEY`                 | a private key that user accepts                              |
+  | `DEPLOY_PORT`                    | optional, defaults to 22                                     |
+  | `DEPLOY_DIRECTORY`               | optional, defaults to `agent-dashboard` in the home folder   |
   | `DASHI_GITHUB_APP_CLIENT_SECRET` | from the GitHub App                                          |
   | `DASHI_MASTER_KEY`               | optional; leave it out to unlock the vault with a passphrase |
 
