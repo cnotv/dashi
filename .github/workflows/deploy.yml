@@ -1,93 +1,61 @@
+# Skipped until the domain is set; see "Deploy to the cloud" in the README. Each setting may sit
+# under its DASHI_* name or its AGENT_DASHBOARD_* name from before the rename; the new name wins.
 name: Deploy
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      image-tag:
+        description: Roll back to this image, such as sha-1a2b3c4. Empty deploys the branch.
+        required: false
+        type: string
 
-permissions:
-  contents: read
-
+# Pushes deploy in the order they arrive, and never stop a deploy half way through.
 concurrency:
   group: deploy
   cancel-in-progress: false
 
 jobs:
   checks:
+    if: ${{ !inputs.image-tag }}
     uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
 
   deploy:
     needs: checks
-    # Nothing to deploy to until the domain is set; see "Deploy to the cloud" in the README.
-    if: vars.DASHI_DOMAIN != '' || vars.AGENT_DASHBOARD_DOMAIN != ''
-    runs-on: ubuntu-latest
-    env:
-      DEPLOY_DIRECTORY: ${{ vars.DEPLOY_DIRECTORY || 'agent-dashboard' }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      # Written on the runner and copied with the sources, readable by the SSH user only. Every
-      # value comes from the repository settings.
-      - name: Write the server settings
-        # Each value may sit under its DASHI_* name or its AGENT_DASHBOARD_* name from before the
-        # rename; the new name wins, and the .env written for the server uses the new names.
-        env:
-          DASHI_DOMAIN: ${{ vars.DASHI_DOMAIN || vars.AGENT_DASHBOARD_DOMAIN }}
-          DASHI_PUBLISH_ADDRESS: ${{ vars.DASHI_PUBLISH_ADDRESS || vars.AGENT_DASHBOARD_PUBLISH_ADDRESS || '127.0.0.1' }}
-          DASHI_PUBLISH_PORT: ${{ vars.DASHI_PUBLISH_PORT || vars.AGENT_DASHBOARD_PUBLISH_PORT || '4317' }}
-          DASHI_ALLOWED_USERS: ${{ vars.DASHI_ALLOWED_USERS || vars.AGENT_DASHBOARD_ALLOWED_USERS }}
-          DASHI_GITHUB_APP_CLIENT_ID: ${{ vars.DASHI_GITHUB_APP_CLIENT_ID || vars.AGENT_DASHBOARD_GITHUB_APP_CLIENT_ID }}
-          DASHI_GITHUB_APP_CLIENT_SECRET: ${{ secrets.DASHI_GITHUB_APP_CLIENT_SECRET || secrets.AGENT_DASHBOARD_GITHUB_APP_CLIENT_SECRET }}
-          DASHI_MASTER_KEY: ${{ secrets.DASHI_MASTER_KEY || secrets.AGENT_DASHBOARD_MASTER_KEY }}
-        run: |
-          umask 077
-          cat > .env <<EOF
-          DASHI_DOMAIN=$DASHI_DOMAIN
-          DASHI_PUBLISH_ADDRESS=$DASHI_PUBLISH_ADDRESS
-          DASHI_PUBLISH_PORT=$DASHI_PUBLISH_PORT
-          DASHI_ALLOWED_USERS=$DASHI_ALLOWED_USERS
-          DASHI_GITHUB_APP_CLIENT_ID=$DASHI_GITHUB_APP_CLIENT_ID
-          DASHI_GITHUB_APP_CLIENT_SECRET=$DASHI_GITHUB_APP_CLIENT_SECRET
-          DASHI_MASTER_KEY=$DASHI_MASTER_KEY
-          EOF
-
-      # The two SSH steps hold the server key and the app secret, so they are pinned to the
-      # exact commit of their release rather than a tag that could be moved.
-      # rm clears the directory first: copying on top of the previous copy leaves files deleted
-      # from the repository behind, and a stale source file breaks the image build. The data is
-      # in the dashboard-data volume, not in this directory.
-      - name: Copy the sources and settings to the server
-        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
-        with:
-          rm: true
-          host: ${{ secrets.HETZNER_HOST }}
-          username: ${{ secrets.HETZNER_USERNAME }}
-          key: ${{ secrets.HETZNER_SSH_KEY }}
-          port: ${{ secrets.HETZNER_PORT || '22' }}
-          source: .env,Dockerfile,.dockerignore,docker-compose.cloud.yml,package.json,pnpm-lock.yaml,pnpm-workspace.yaml,tsconfig.base.json,apps,packages,config
-          target: ${{ env.DEPLOY_DIRECTORY }}
-
-      # The server builds the image itself, as generative-art's deploy does, so no registry
-      # holds a copy of this private code. --wait fails the deploy if the new version never
-      # becomes healthy.
-      - name: Start the new version
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
-        with:
-          host: ${{ secrets.HETZNER_HOST }}
-          username: ${{ secrets.HETZNER_USERNAME }}
-          key: ${{ secrets.HETZNER_SSH_KEY }}
-          port: ${{ secrets.HETZNER_PORT || '22' }}
-          envs: DEPLOY_DIRECTORY
-          script: |
-            set -eu
-            cd "$DEPLOY_DIRECTORY"
-            chmod 600 .env
-            docker compose --file docker-compose.cloud.yml up --detach --build --remove-orphans --wait --wait-timeout 120
-            docker image prune --force
-
-      - name: Check the dashboard answers at its domain, through the proxy
-        env:
-          DASHI_DOMAIN: ${{ vars.DASHI_DOMAIN || vars.AGENT_DASHBOARD_DOMAIN }}
-        run: curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-all-errors "https://$DASHI_DOMAIN/api/health"
+    if: ${{ !cancelled() && (vars.DASHI_DOMAIN != '' || vars.AGENT_DASHBOARD_DOMAIN != '') && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
+    uses: cnotv/gateway/.github/workflows/deploy.yml@main
+    permissions:
+      contents: read
+      deployments: write
+      id-token: write
+      packages: write
+      pull-requests: read
+    with:
+      url: https://${{ vars.DASHI_DOMAIN || vars.AGENT_DASHBOARD_DOMAIN }}/api/health
+      compose-file: docker-compose.cloud.yml
+      image-tag: ${{ inputs.image-tag || '' }}
+      preview-domain: preview.cnotv.xyz
+    secrets:
+      host: ${{ secrets.DEPLOY_HOST }}
+      username: ${{ secrets.DEPLOY_USERNAME }}
+      ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+      port: ${{ secrets.DEPLOY_PORT }}
+      directory: ${{ secrets.DEPLOY_DIRECTORY || 'agent-dashboard' }}
+      known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      preview-host: ${{ secrets.PREVIEW_HOST }}
+      preview-port: ${{ secrets.PREVIEW_PORT }}
+      preview-ssh-key: ${{ secrets.PREVIEW_SSH_KEY }}
+      preview-known-hosts: ${{ secrets.PREVIEW_KNOWN_HOSTS }}
+      tailscale-client-id: ${{ secrets.TAILSCALE_CLIENT_ID }}
+      env-file: |
+        DASHI_DOMAIN='${{ vars.DASHI_DOMAIN || vars.AGENT_DASHBOARD_DOMAIN }}'
+        DASHI_PUBLISH_ADDRESS='${{ vars.DASHI_PUBLISH_ADDRESS || vars.AGENT_DASHBOARD_PUBLISH_ADDRESS || '127.0.0.1' }}'
+        DASHI_PUBLISH_PORT='${{ vars.DASHI_PUBLISH_PORT || vars.AGENT_DASHBOARD_PUBLISH_PORT || '4317' }}'
+        DASHI_ALLOWED_USERS='${{ vars.DASHI_ALLOWED_USERS || vars.AGENT_DASHBOARD_ALLOWED_USERS }}'
+        DASHI_GITHUB_APP_CLIENT_ID='${{ vars.DASHI_GITHUB_APP_CLIENT_ID || vars.AGENT_DASHBOARD_GITHUB_APP_CLIENT_ID }}'
+        DASHI_GITHUB_APP_CLIENT_SECRET='${{ secrets.DASHI_GITHUB_APP_CLIENT_SECRET || secrets.AGENT_DASHBOARD_GITHUB_APP_CLIENT_SECRET }}'
+        DASHI_MASTER_KEY='${{ secrets.DASHI_MASTER_KEY || secrets.AGENT_DASHBOARD_MASTER_KEY }}'

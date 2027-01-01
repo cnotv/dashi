@@ -9,47 +9,16 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint --max-warnings 0
-
-  typecheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+  checks:
+    uses: cnotv/gateway/.github/workflows/checks.yml@main
+    with:
+      node-version: '22'
+      commands: |
+        [
+          { "name": "lint", "run": "pnpm lint --max-warnings 0" },
+          { "name": "typecheck", "run": "pnpm typecheck" },
+          { "name": "test", "run": "pnpm test" }
+        ]
 
   # Starts the same compose files the deployments use, once per mode, and checks them from
   # outside the container the way a browser or the proxy would reach them.

@@ -1,0 +1,17 @@
+{
+	auto_https off
+	admin off
+}
+
+:3000 {
+	root * /srv
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+
+	# The app is one page with its own routes, while a missing file stays a 404.
+	@page {
+		not path_regexp \.[A-Za-z0-9]+$
+	}
+	rewrite @page /index.html
+	file_server
+}
