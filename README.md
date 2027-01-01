@@ -78,8 +78,10 @@ which forwards the domain to that port; the deployment itself takes no other por
 session, only requests for the domain's host name are answered at all, and the app sets its
 own security headers (HSTS, `nosniff`, `X-Frame-Options: DENY`) whatever proxy is in front.
 
-The `Deploy` workflow copies the sources to a server over SSH and builds the image there, as
-generative-art's deploy does, on every push to `main` once the checks pass. It stays idle
+The `Deploy` workflow calls the deploy shared by every project, in
+[cnotv/gateway](https://github.com/cnotv/gateway), on every push to `main` once the checks pass. GitHub
+builds the image, the server pulls it, and the previous version comes back when the new one does
+not answer. To roll back by hand, run `Deploy` with the tag of an earlier image. It stays idle
 until `DASHI_DOMAIN` is set. What it needs:
 
 - **The server**: Docker with the compose plugin, a DNS `A` record for the domain pointing at
@@ -103,15 +105,11 @@ until `DASHI_DOMAIN` is set. What it needs:
   | `DASHI_PUBLISH_ADDRESS`      | optional, defaults to `127.0.0.1`; `172.17.0.1` for a proxy in Docker      |
   | `DASHI_PUBLISH_PORT`         | optional, defaults to `4317`                                               |
 
-- **Repository secrets**:
+- **Repository secrets**: the server secrets that every project shares, which gateway's README
+  lists with the command that sets them, and:
 
   | Secret                           | Value                                                        |
   | -------------------------------- | ------------------------------------------------------------ |
-  | `DEPLOY_HOST`                    | the server's address                                         |
-  | `DEPLOY_USERNAME`                | the SSH user, who can run `docker`                           |
-  | `DEPLOY_SSH_KEY`                 | a private key that user accepts                              |
-  | `DEPLOY_PORT`                    | optional, defaults to 22                                     |
-  | `DEPLOY_DIRECTORY`               | optional, defaults to `agent-dashboard` in the home folder   |
   | `DASHI_GITHUB_APP_CLIENT_SECRET` | from the GitHub App                                          |
   | `DASHI_MASTER_KEY`               | optional; leave it out to unlock the vault with a passphrase |
 

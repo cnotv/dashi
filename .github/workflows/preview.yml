@@ -1,0 +1,31 @@
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+# A newer push replaces an older one that is still being built, and closing the pull request
+# stops it, then deletes the preview.
+concurrency:
+  group: preview-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    uses: cnotv/gateway/.github/workflows/preview.yml@main
+    permissions:
+      contents: read
+      deployments: write
+      id-token: write
+      pull-requests: write
+    with:
+      domain: preview.cnotv.xyz
+      container-port: 3000
+      # The UI in demo mode, on sample data: no server and no sign-in behind it.
+      dockerfile: Dockerfile.preview
+    secrets:
+      preview-host: ${{ secrets.PREVIEW_HOST }}
+      preview-port: ${{ secrets.PREVIEW_PORT }}
+      preview-ssh-key: ${{ secrets.PREVIEW_SSH_KEY }}
+      preview-known-hosts: ${{ secrets.PREVIEW_KNOWN_HOSTS }}
+      tailscale-client-id: ${{ secrets.TAILSCALE_CLIENT_ID }}

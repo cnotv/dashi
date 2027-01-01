@@ -7,8 +7,9 @@
 name: agent-dashboard
 services:
   dashboard:
+    # The server pulls the image that the deploy built. `build` is for CI, which tests this file.
     build: .
-    image: dashi:cloud
+    image: ghcr.io/cnotv/dashi:${IMAGE_TAG:-latest}
     env_file: .env
     environment:
       DASHI_MODE: cloud

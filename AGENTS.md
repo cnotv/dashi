@@ -134,8 +134,9 @@ hand is an MP4, never a GIF.
   `docker compose --file <compose file> up --build --detach --wait`, then
   `node --env-file=.env apps/server/src/ops/smoke-test.ts <mode>`
 - **Docs home:** `README.md`
-- **Preview deploys:** Netlify builds the UI in demo mode for every pull request
-  (`deploy/netlify` check; the URL is in the Netlify bot comment). No server behind it.
+- **Preview deploys:** `https://dashi-pr-<pr-number>.preview.cnotv.xyz`, the UI in demo mode from
+  `Dockerfile.preview`, linked in a comment on the pull request. No server behind it. The checks,
+  previews and deploy come from [cnotv/gateway](https://github.com/cnotv/gateway), so fix them there
 - **Scoped rules:** none yet
 - **Local skills:** none
 
